@@ -1,5 +1,8 @@
 # opencode-kenari-usage
 
+> [!WARNING]
+> Work in progress — expect breaking changes. APIs, config shape, and UI are not stable yet.
+
 Kenari quota tracker for OpenCode Desktop. Composer pill always shows Kenari week/month quota chips; click opens a popover (plan hero, quota bars, model usage). Side panel shows combined local usage.
 
 ## Install
