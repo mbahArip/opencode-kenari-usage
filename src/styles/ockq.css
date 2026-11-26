@@ -1,0 +1,9 @@
+/* ponytail: utilities only, no preflight — the Style registry injects this
+   document-wide, and the host app ships Tailwind v4 too, so unprefixed
+   utilities + theme vars would collide with host layout. The ockq prefix
+   namespaces our rules as ockq:flex etc. Source detection is pinned to ../
+   so only classes used in the GUI bundle get emitted.
+   Registered via ctx.add(Style, css) in ui/window.tsx. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(ockq);
+@import "tailwindcss/utilities.css" layer(utilities) source("../") prefix(ockq);

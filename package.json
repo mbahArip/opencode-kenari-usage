@@ -1,0 +1,39 @@
+{
+  "name": "ockq",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts",
+    "./gui-experimental": "./dist/gui-experimental.cjs",
+    "./rpc": "./src/rpc.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "check": "biome check --write .",
+    "dev": "vite build --watch --mode development",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.6",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/bun": "latest",
+    "@types/node": "^26.6.6",
+    "electron": "^45.4.1",
+    "solid-js": "^1.9.20",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7",
+    "vite": "^8.3.8",
+    "vite-plugin-solid": "^2.11.17"
+  },
+  "peerDependencies": {
+    "typescript": "^7"
+  },
+  "dependencies": {
+    "@opencode/plugin": "^2.4.1",
+    "effect": "^4.1.0",
+    "lucide-solid": "^1.79.0"
+  }
+}
