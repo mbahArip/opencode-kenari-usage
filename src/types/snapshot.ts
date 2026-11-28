@@ -1,40 +1,74 @@
 // ponytail: Snapshot mirrors the RPC output struct by hand. The window bundle
 // cannot import ../../rpc.js (even type-only): gui() preset rejects @opencode/plugin.
 // Keep in sync with SnapshotOutputSchema in rpc.ts.
-export interface QuotaPoint {
-  readonly id: string;
-  readonly key: string;
-  readonly section: string;
-  readonly account?: string;
-  readonly title: string;
-  readonly used: number;
-  readonly limit?: number;
-  readonly remaining?: number;
-  readonly percent?: number;
-  readonly resetAt?: string;
-  readonly currency: string;
-  readonly display: string;
+export interface QuotaWindow {
+  readonly budgetRp: number;
+  readonly usedRp: number;
+  readonly remainingRp: number;
+  readonly usedFrac: number;
+  readonly resetsAt?: string;
 }
 
-export interface PlanStat {
+export interface UsageModel {
+  readonly model: string;
+  readonly requests: number;
+  readonly input: number;
+  readonly tokens: number;
+  readonly cached: number;
+  readonly costRp: number;
+  readonly catalogRp: number;
+}
+
+export interface UsageBlock {
+  readonly requests: number;
+  readonly input: number;
+  readonly tokens: number;
+  readonly cached: number;
+  readonly costRp: number;
+  readonly catalogRp: number;
+  readonly byModel: ReadonlyArray<UsageModel>;
+}
+
+export type UsageRange = "today" | "24h" | "7d" | "30d";
+
+export interface UsagePoint {
   readonly label: string;
-  readonly display: string;
-  readonly percent?: number;
-  readonly resetAt?: string;
+  /** Bucket start in epoch ms, so the GUI can format local time. */
+  readonly at?: number;
+  readonly requests: number;
+  readonly costRp: number;
 }
 
-export interface PlanPoint {
-  readonly title: string;
+export interface KenariPlan {
   readonly name?: string;
   readonly endsAt?: string;
-  readonly stats: ReadonlyArray<PlanStat>;
+  readonly alertPct?: number;
+  readonly windows: {
+    readonly week?: QuotaWindow;
+    readonly month?: QuotaWindow;
+  };
 }
 
-export interface PillChip {
-  readonly key: string;
-  readonly label: string;
-  readonly percent?: number;
-  readonly resetAt?: string;
+export interface KenariCoupon {
+  readonly name?: string;
+  readonly expiresAt?: string;
+  readonly remainingRp?: number;
+}
+
+export interface KenariBalance {
+  readonly balanceRp: number;
+  readonly availableRp: number;
+  readonly reservedRp: number;
+}
+
+export interface KenariView {
+  readonly plan?: KenariPlan;
+  readonly coupon?: KenariCoupon;
+  readonly balance?: KenariBalance;
+  readonly usage?: Partial<Record<UsageRange, UsageBlock>>;
+  readonly series?: Partial<Record<UsageRange, ReadonlyArray<UsagePoint>>>;
+  readonly modelNames?: Record<string, string>;
+  readonly error?: string;
 }
 
 export interface ModelPoint {
@@ -56,14 +90,6 @@ export interface UsageSlice {
   readonly reasoning: number;
   readonly cache: number;
   readonly byModel: Record<string, ModelPoint>;
-}
-
-export interface KenariView {
-  readonly quotas: ReadonlyArray<QuotaPoint>;
-  readonly pill: ReadonlyArray<PillChip>;
-  readonly usageRange: "today" | "7d" | "30d";
-  readonly plan?: PlanPoint;
-  readonly error?: string;
 }
 
 export interface Snapshot {

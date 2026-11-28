@@ -3,7 +3,7 @@
 > [!WARNING]
 > Work in progress — expect breaking changes. APIs, config shape, and UI are not stable yet.
 
-Kenari quota tracker for OpenCode Desktop. Composer pill always shows Kenari week/month quota chips; click opens a popover (plan hero, quota bars, model usage). Side panel shows combined local usage.
+Kenari quota tracker for OpenCode Desktop. Three composer pills show the weekly and monthly quota burn with reset countdowns; the third opens a usage-detail popover (plan, week/month pace, top models, credits). Side panel shows combined local usage.
 
 ## Install
 
@@ -50,6 +50,12 @@ Restart OpenCode after setting User env vars.
 
 ## UI behavior
 
-- Pill capsule: `Kenari ・ {W46% - 3d} ・ {M11% - 14d}`, always visible. Falls back to today's local spend when quota data is unavailable.
-- Pill popover: plan hero, quota bars, kenari model usage rows, `updated Xm ago` footer.
-- Side panel: combined usage only, provider-colored stacked bar, model rows.
+- **Weekly pill** — percent-of-budget chart of the week budget used (green <60%, yellow <75%, orange <90%, red ≥90%), tone (success/warning/danger) on the capsule, label `Weekly (23%)`. Display-only.
+- **Monthly pill** — same chart for the month budget, label `Monthly (21%)`. Display-only.
+- **Usage Detail pill** — Kenari mark; opens the popover. Turns danger when the whole Kenari fetch failed.
+- Popover: Kenari icon with a range select (`today`/`24h`/`7d`/`30d`, default `24h`); today/range stat table (requests, tokens, cache hit, usage price, saved); a requests-per-bucket bar chart (TanStack Charts, `@tanstack/charts`) whose native tooltip shows the bucket time in the user's local timezone and the request count; weekly and monthly quota sections with pace markers; Github and dashboard links. Total failure shows an empty state with retry. Countdowns refresh every 60s.
+- Side panel: combined local usage, provider-colored stacked bar, model rows.
+
+## Config notes
+
+`usageRange` and `pill` were removed from the config schema in this iteration; the popover range is UI state now.

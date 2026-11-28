@@ -5,47 +5,84 @@ import { Schema } from "effect";
 
 // ── Effect schemas (used only for decoding RPC responses in the GUI) ─────────
 
-const PlanStatSchema = Schema.Struct({
-  label: Schema.String,
-  display: Schema.String,
-  percent: Schema.optional(Schema.Number),
-  resetAt: Schema.optional(Schema.String),
+const QuotaWindowSchema = Schema.Struct({
+  budgetRp: Schema.Number,
+  usedRp: Schema.Number,
+  remainingRp: Schema.Number,
+  usedFrac: Schema.Number,
+  resetsAt: Schema.optional(Schema.String),
 });
 
-const PlanSchema = Schema.Struct({
-  title: Schema.String,
+const UsageModelSchema = Schema.Struct({
+  model: Schema.String,
+  requests: Schema.Number,
+  input: Schema.Number,
+  tokens: Schema.Number,
+  cached: Schema.Number,
+  costRp: Schema.Number,
+  catalogRp: Schema.Number,
+});
+
+const UsageBlockSchema = Schema.Struct({
+  requests: Schema.Number,
+  input: Schema.Number,
+  tokens: Schema.Number,
+  cached: Schema.Number,
+  costRp: Schema.Number,
+  catalogRp: Schema.Number,
+  byModel: Schema.Array(UsageModelSchema),
+});
+
+const KenariPlanSchema = Schema.Struct({
   name: Schema.optional(Schema.String),
   endsAt: Schema.optional(Schema.String),
-  stats: Schema.optional(Schema.Array(PlanStatSchema)),
+  alertPct: Schema.optional(Schema.Number),
+  windows: Schema.Struct({
+    week: Schema.optional(QuotaWindowSchema),
+    month: Schema.optional(QuotaWindowSchema),
+  }),
 });
 
-const QuotaWindowSchema = Schema.Struct({
-  id: Schema.String,
-  key: Schema.String,
-  section: Schema.String,
-  account: Schema.optional(Schema.String),
-  title: Schema.String,
-  used: Schema.Number,
-  limit: Schema.optional(Schema.Number),
-  remaining: Schema.optional(Schema.Number),
-  percent: Schema.optional(Schema.Number),
-  resetAt: Schema.optional(Schema.String),
-  currency: Schema.String,
-  display: Schema.String,
+const KenariCouponSchema = Schema.Struct({
+  name: Schema.optional(Schema.String),
+  expiresAt: Schema.optional(Schema.String),
+  remainingRp: Schema.optional(Schema.Number),
 });
 
-const PillChipSchema = Schema.Struct({
-  key: Schema.String,
+const UsagePointSchema = Schema.Struct({
   label: Schema.String,
-  percent: Schema.optional(Schema.Number),
-  resetAt: Schema.optional(Schema.String),
+  at: Schema.optional(Schema.Number),
+  requests: Schema.Number,
+  costRp: Schema.Number,
 });
 
-const KenariSnapshotSchema = Schema.Struct({
-  quotas: Schema.Array(QuotaWindowSchema),
-  pill: Schema.Array(PillChipSchema),
-  usageRange: Schema.Union([Schema.Literal("today"), Schema.Literal("7d"), Schema.Literal("30d")]),
-  plan: Schema.optional(PlanSchema),
+const KenariSeriesSchema = Schema.Struct({
+  today: Schema.optional(Schema.Array(UsagePointSchema)),
+  "24h": Schema.optional(Schema.Array(UsagePointSchema)),
+  "7d": Schema.optional(Schema.Array(UsagePointSchema)),
+  "30d": Schema.optional(Schema.Array(UsagePointSchema)),
+});
+
+const KenariBalanceSchema = Schema.Struct({
+  balanceRp: Schema.Number,
+  availableRp: Schema.Number,
+  reservedRp: Schema.Number,
+});
+
+const KenariUsageSchema = Schema.Struct({
+  today: Schema.optional(UsageBlockSchema),
+  "24h": Schema.optional(UsageBlockSchema),
+  "7d": Schema.optional(UsageBlockSchema),
+  "30d": Schema.optional(UsageBlockSchema),
+});
+
+const KenariViewSchema = Schema.Struct({
+  plan: Schema.optional(KenariPlanSchema),
+  coupon: Schema.optional(KenariCouponSchema),
+  balance: Schema.optional(KenariBalanceSchema),
+  usage: Schema.optional(KenariUsageSchema),
+  series: Schema.optional(KenariSeriesSchema),
+  modelNames: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   error: Schema.optional(Schema.String),
 });
 
@@ -78,7 +115,7 @@ const UsageSummarySchema = Schema.Struct({
 
 export const SnapshotOutputSchema = Schema.Struct({
   usage: UsageSummarySchema,
-  kenari: KenariSnapshotSchema,
+  kenari: KenariViewSchema,
   colors: Schema.Record(Schema.String, Schema.String),
   modelColors: Schema.Record(Schema.String, Schema.String),
   providerNames: Schema.Record(Schema.String, Schema.String),
@@ -92,60 +129,112 @@ export const SnapshotOutputSchema = Schema.Struct({
 const num = { type: "number" } as const;
 const str = { type: "string" } as const;
 
-const planStatDoc = {
-  type: "object",
-  properties: { label: str, display: str, percent: num, resetAt: str },
-  required: ["label", "display"],
-  additionalProperties: false,
-} as const;
-
 const quotaWindowDoc = {
   type: "object",
+  properties: { budgetRp: num, usedRp: num, remainingRp: num, usedFrac: num, resetsAt: str },
+  required: ["budgetRp", "usedRp", "remainingRp", "usedFrac"],
+  additionalProperties: false,
+} as const;
+
+const usageModelDoc = {
+  type: "object",
   properties: {
-    id: str,
-    key: str,
-    section: str,
-    account: str,
-    title: str,
-    used: num,
-    limit: num,
-    remaining: num,
-    percent: num,
-    resetAt: str,
-    currency: str,
-    display: str,
+    model: str,
+    requests: num,
+    input: num,
+    tokens: num,
+    cached: num,
+    costRp: num,
+    catalogRp: num,
   },
-  required: ["id", "key", "section", "title", "used", "currency", "display"],
+  required: ["model", "requests", "input", "tokens", "cached", "costRp", "catalogRp"],
   additionalProperties: false,
 } as const;
 
-const pillChipDoc = {
-  type: "object",
-  properties: { key: str, label: str, percent: num, resetAt: str },
-  required: ["key", "label"],
-  additionalProperties: false,
-} as const;
-
-const kenariSnapshotDoc = {
+const usageBlockDoc = {
   type: "object",
   properties: {
-    quotas: { type: "array", items: quotaWindowDoc },
-    pill: { type: "array", items: pillChipDoc },
-    usageRange: str,
-    plan: {
+    requests: num,
+    input: num,
+    tokens: num,
+    cached: num,
+    costRp: num,
+    catalogRp: num,
+    byModel: { type: "array", items: usageModelDoc },
+  },
+  required: ["requests", "input", "tokens", "cached", "costRp", "catalogRp", "byModel"],
+  additionalProperties: false,
+} as const;
+
+const kenariPlanDoc = {
+  type: "object",
+  properties: {
+    name: str,
+    endsAt: str,
+    alertPct: num,
+    windows: {
       type: "object",
-      properties: {
-        title: str,
-        name: str,
-        endsAt: str,
-        stats: { type: "array", items: planStatDoc },
-      },
-      required: ["title"],
+      properties: { week: quotaWindowDoc, month: quotaWindowDoc },
       additionalProperties: false,
     },
+  },
+  required: ["windows"],
+  additionalProperties: false,
+} as const;
+
+const kenariCouponDoc = {
+  type: "object",
+  properties: { name: str, expiresAt: str, remainingRp: num },
+  additionalProperties: false,
+} as const;
+
+const kenariBalanceDoc = {
+  type: "object",
+  properties: { balanceRp: num, availableRp: num, reservedRp: num },
+  required: ["balanceRp", "availableRp", "reservedRp"],
+  additionalProperties: false,
+} as const;
+
+const usagePointDoc = {
+  type: "object",
+  properties: { label: str, at: num, requests: num, costRp: num },
+  required: ["label", "requests", "costRp"],
+  additionalProperties: false,
+} as const;
+
+const kenariSeriesDoc = {
+  type: "object",
+  properties: {
+    today: { type: "array", items: usagePointDoc },
+    "24h": { type: "array", items: usagePointDoc },
+    "7d": { type: "array", items: usagePointDoc },
+    "30d": { type: "array", items: usagePointDoc },
+  },
+  additionalProperties: false,
+} as const;
+
+const kenariUsageDoc = {
+  type: "object",
+  properties: {
+    today: usageBlockDoc,
+    "24h": usageBlockDoc,
+    "7d": usageBlockDoc,
+    "30d": usageBlockDoc,
+  },
+  additionalProperties: false,
+} as const;
+
+const kenariViewDoc = {
+  type: "object",
+  properties: {
+    plan: kenariPlanDoc,
+    coupon: kenariCouponDoc,
+    balance: kenariBalanceDoc,
+    usage: kenariUsageDoc,
+    series: kenariSeriesDoc,
+    modelNames: { type: "object", additionalProperties: str },
     error: str,
   },
-  required: ["quotas", "pill", "usageRange"],
   additionalProperties: false,
 } as const;
 
@@ -194,7 +283,7 @@ export const Kenari = Rpc.define({
             required: ["today", "last7d", "last30d"],
             additionalProperties: false,
           },
-          kenari: kenariSnapshotDoc,
+          kenari: kenariViewDoc,
           colors: { type: "object", additionalProperties: str },
           modelColors: { type: "object", additionalProperties: str },
           providerNames: { type: "object", additionalProperties: str },

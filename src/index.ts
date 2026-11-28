@@ -50,13 +50,14 @@ export default Plugin.define({
             refreshSeconds: config.refreshSeconds ?? 300,
           };
         } catch (err) {
+          const message = err instanceof Error ? `config: ${err.message}` : "config: unreadable";
           return {
             usage: strip(summarize([])),
-            kenari: strip({ quotas: [], pill: [], usageRange: "30d" }),
+            kenari: strip({ error: message }),
             colors: {},
             modelColors: {},
             providerNames: {},
-            errors: [err instanceof Error ? `config: ${err.message}` : "config: unreadable"],
+            errors: [message],
             fetchedAt: Date.now(),
             refreshSeconds: 300,
           };

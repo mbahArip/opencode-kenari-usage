@@ -7,3 +7,26 @@
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme) prefix(ockq);
 @import "tailwindcss/utilities.css" layer(utilities) source("../") prefix(ockq);
+
+/* TanStack Charts usage bars; theme-aware through the inherited palette. */
+.ockq-chart-bar {
+  --ockq-chart-bar: var(--ockq-color-blue-600);
+}
+
+@media (prefers-color-scheme: dark) {
+  .ockq-chart-bar {
+    --ockq-chart-bar: var(--ockq-color-blue-500);
+  }
+}
+
+/* Native chart tooltip styled after the app's tooltip surface. */
+.ockq-chart-tooltip {
+  --ts-chart-tooltip-background: var(--v2-background-bg-layer-01);
+  --ts-chart-tooltip-color: var(--v2-text-text-base);
+  --ts-chart-tooltip-border: 1px solid var(--v2-border-border-muted);
+  --ts-chart-tooltip-border-radius: 4px;
+  --ts-chart-tooltip-padding: 4px 6px;
+  --ts-chart-tooltip-shadow: var(--v2-elevation-floating);
+  --ts-chart-tooltip-max-width: 320px;
+  --ts-chart-tooltip-font: inherit;
+}

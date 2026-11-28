@@ -1,8 +1,6 @@
 {
   "apiKey": "${env:KENARI_API_KEY}",
   "refreshSeconds": 300,
-  "usageRange": "30d",
-  "pill": [{ "match": "week", "label": "W" }, { "match": "month", "label": "M" }],
   "rates": {
     "fallback": {
       "IDR": 0.000054839
