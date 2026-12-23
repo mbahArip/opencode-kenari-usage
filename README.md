@@ -3,7 +3,7 @@
 > [!WARNING]
 > Work in progress — expect breaking changes. APIs, config shape, and UI are not stable yet.
 
-Kenari quota tracker for OpenCode Desktop. Three composer pills show the weekly and monthly quota burn with reset countdowns; the third opens a usage-detail popover (plan, week/month pace, top models, credits). Side panel shows combined local usage.
+Kenari quota tracker for OpenCode Desktop (V2 plugin API). Track weekly and monthly quota burn, inspect usage, browse the live model catalog, and sync Kenari models into OpenCode.
 
 ## Install
 
@@ -24,38 +24,44 @@ For local development, clone the repo and point at the directory instead:
 { "plugins": [{ "package": "C:/path/to/opencode-kenari-usage" }] }
 ```
 
-Then run `bun install && bun run build`, and `bun run dev` for watch-mode rebuilds.
+Then run `bun install`. The GUI part is loaded directly by OpenCode Desktop; there is no build step.
 
-`options.config` overrides the config path (default `~/.config/opencode/oc-kenari-quota.json`).
+## Configuration
 
-## Config
+Everything is configured in OpenCode Desktop under **Settings → Kenari**:
 
-Copy `quota.example.json` to `~/.config/opencode/oc-kenari-quota.json`. Secrets via `${env:NAME}`:
-
-```sh
-[System.Environment]::SetEnvironmentVariable("KENARI_API_KEY", "kn-...", "User")
-```
-
-Restart OpenCode after setting User env vars.
+- **API key** — a `kn-…` key from the [Kenari dashboard](https://kenari.id), stored with the plugin.
+- **Language** — English or Bahasa Indonesia.
+- **Currency** — System (follows the app language), USD or IDR. Kenari's own `usd_idr_rate` converts prices.
+- **Refresh interval** — quota and usage polling cadence in seconds (15–300, default 45). Stays inside Kenari's 60 req/min usage budget; `Retry-After` is respected.
+- **Quota alerts** — toast when weekly or monthly usage crosses 80%, 90% or 100%.
 
 ## Layout
 
-- `src/index.ts` — server part, registers `snapshot` RPC
-- `src/gui.tsx` — gui-experimental entry
-- `src/rpc.ts` — portable RPC contract (`@opencode/plugin/rpc` + JsonSchema doc)
-- `src/lib/` — reusable runtime code: `config.ts`, `kenari.ts`, `auth.ts` (bearer), `usage.ts`, `rates.ts`, `path.ts`, `view.ts` (pure view helpers)
-- `src/types/` — effect schemas + shared interfaces (`config.ts`, `snapshot.ts`)
-- `src/ui/` — Solid views: `definition.ts`, `window.tsx`, `components/` (reusable), `modules/pill/`, `modules/panel/`
-- `src/styles/ockq.css` — Tailwind utilities (prefixed `ockq:`, no preflight)
+- `index.ts` — plugin setup, RPC handlers, session event subscription (loaded by the OpenCode server with Bun)
+- `rpc.ts` — typed RPC contract (`snapshot`, `getSettings`, `saveSettings`, `refresh`, `updateModels`) and events
+- `lib/` — server logic
+  - `kenari.ts` — rate-limit-aware Kenari resource fetchers + public catalog/pricing parser
+  - `poller.ts` — tiered poller (fast quota/usage, slow log/daily/catalog, event-driven local usage)
+  - `payload.ts` — builds the locale/currency-ready snapshot view-model
+  - `config.ts` — settings stored in plugin-scoped `ctx.storage`
+  - `models.ts` — maps the model catalog to an OpenCode provider + models
+  - `view.ts` — pure pace-projection and formatting math
+  - `usage.ts`, `path.ts`, `auth.ts`, `backtest.ts`
+- `types/` — server-side config and snapshot types
+- `test/` — server logic tests (`bun test`)
+- `gui/` — OpenCode Desktop GUI part (contract 1.22)
+  - `plugin.toml` — manifest (`network`, `server-rpc` capabilities)
+  - `init.ts` — composer pills, popover, right panel, settings page, session menu
+  - `components/` — `state.ts` (RPC client, signals, toasts, events), `format.ts`, `i18n.ts`, `types.ts`, `components.ts`
+  - `views/` — `popover.ts`, `panel.ts`, `catalog.ts`, `settings.ts`
+  - `icons/kenari.svg` — synced by `bun run icon:sync`
+- `scripts/` — dev tooling (`backtest.ts`, `sync-icon.ts`)
 
 ## UI behavior
 
-- **Weekly pill** — percent-of-budget chart of the week budget used (green <60%, yellow <75%, orange <90%, red ≥90%), tone (success/warning/danger) on the capsule, label `Weekly (23%)`. Display-only.
-- **Monthly pill** — same chart for the month budget, label `Monthly (21%)`. Display-only.
-- **Usage Detail pill** — Kenari mark; opens the popover. Turns danger when the whole Kenari fetch failed.
-- Popover: Kenari icon with a range select (`today`/`24h`/`7d`/`30d`, default `24h`); today/range stat table (requests, tokens, cache hit, usage price, saved); a requests-per-bucket bar chart (TanStack Charts, `@tanstack/charts`) whose native tooltip shows the bucket time in the user's local timezone and the request count; weekly and monthly quota sections with pace markers; Github and dashboard links. Total failure shows an empty state with retry. Countdowns refresh every 60s.
-- Side panel: combined local usage, provider-colored stacked bar, model rows.
-
-## Config notes
-
-`usageRange` and `pill` were removed from the config schema in this iteration; the popover range is UI state now.
+- **Composer pills** — Weekly and Monthly quota percentages with threshold tones, plus a Usage pill that opens the popover. Countdowns tick every second.
+- **Popover** — Kenari mark (bundled in `gui/icons/kenari.svg`, synced with `bun run icon:sync`), range picker (`today`/`24h`/`7d`/`30d`), plan and balance, requests/tokens/cache/price/saved stats, native bar chart, weekly and monthly quota bars with pace projections.
+- **Right panel** — Usage tab (stat cards, provider bar, per-model rows) and Models tab (searchable live catalog with summary badges, rank, plan inclusion, currency-aware pricing, discounts, filters, and an "Update Kenari models" button that syncs the provider into OpenCode).
+- **Settings → Kenari** — API key, language, currency, refresh interval, quota alerts, model sync.
+- **Notifications** — in-app toasts for quota thresholds and model sync results.

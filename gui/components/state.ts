@@ -1,0 +1,380 @@
+import { formatElapsedSince, formatMoney, resolveCurrency } from "./format";
+import { type MessageKey, translate } from "./i18n";
+import type {
+  CurrencyCode,
+  CurrencyPreference,
+  Language,
+  PublicSettings,
+  SnapshotPayload,
+  UsageRange,
+} from "./types";
+
+export type PanelRange = "today" | "7d" | "30d";
+export type CatalogSort = "rank" | "name" | "price" | "discount";
+export type CatalogFilter = "all" | "included" | "free" | "promo";
+export type PanelTab = "usage" | "models";
+
+export interface UiState {
+  popoverRange: UsageRange;
+  panelRange: PanelRange;
+  panelTab: PanelTab;
+  catalogSort: CatalogSort;
+  catalogFilter: CatalogFilter;
+  expandedModels: boolean;
+}
+
+export interface SettingsPatchInput {
+  apiKey?: string;
+  clearApiKey?: boolean;
+  language?: Language;
+  currency?: CurrencyPreference;
+  refreshSeconds?: number;
+  quotaAlerts?: boolean;
+}
+
+export interface AppContext {
+  readonly toast: ToastService;
+  readonly dialog: DialogService;
+  readonly system: SystemService;
+  readonly app: AppService;
+  readonly layout: LayoutService;
+  readonly i18n: I18nService;
+  readonly apiKeyEditor: Editor;
+  readonly searchEditor: Editor;
+  readonly snapshot: () => SnapshotPayload | undefined;
+  readonly loadError: () => string | undefined;
+  readonly now: () => number;
+  readonly language: () => Language;
+  readonly t: (key: MessageKey, args?: Record<string, string | number>) => string;
+  readonly money: (rupiah: number) => string;
+  readonly currencyCode: () => CurrencyCode;
+  readonly usdIdrRate: () => number;
+  readonly version: () => string;
+  readonly settingsVersion: () => string;
+  readonly panelVersion: () => string;
+  readonly tickVersion: () => string;
+  readonly uiState: UiState;
+  readonly fireUi: () => void;
+  readonly refresh: () => void;
+  readonly saveSettings: (
+    patch: SettingsPatchInput,
+    successKey?: MessageKey,
+  ) => Promise<PublicSettings | undefined>;
+  readonly updateModels: () => Promise<void>;
+  readonly isUpdatingModels: () => boolean;
+}
+
+export interface AppState {
+  readonly context: AppContext;
+}
+
+// The server RPC protocol wraps method results as `{ output: <result> }`
+// (`@opencode/protocol` RpcOutput). The host passes the HTTP body through
+// untouched, so unwrap here at the boundary.
+function rpcOutput(json: unknown): unknown {
+  if (typeof json === "object" && json !== null && "output" in json) return json.output;
+  return json;
+}
+
+function readSnapshotPayload(json: unknown): SnapshotPayload | undefined {
+  const value = rpcOutput(json);
+  if (typeof value !== "object" || value === null) return undefined;
+  if (!("settings" in value)) return undefined;
+  const settings = value.settings;
+  if (typeof settings !== "object" || settings === null) return undefined;
+  if (!("language" in settings) || (settings.language !== "en" && settings.language !== "id")) {
+    return undefined;
+  }
+  if (!("errors" in value) || !Array.isArray(value.errors)) return undefined;
+  if (!("usage" in value) || !("series" in value) || !("localUsage" in value)) return undefined;
+  if (!("catalog" in value) || !Array.isArray(value.catalog)) return undefined;
+  return value as SnapshotPayload;
+}
+
+function readSettingsPayload(json: unknown): PublicSettings | undefined {
+  const value = rpcOutput(json);
+  if (typeof value !== "object" || value === null) return undefined;
+  if (!("hasApiKey" in value) || typeof value.hasApiKey !== "boolean") return undefined;
+  if (!("language" in value) || (value.language !== "en" && value.language !== "id")) {
+    return undefined;
+  }
+  if (!("currency" in value)) return undefined;
+  if (!("refreshSeconds" in value) || typeof value.refreshSeconds !== "number") return undefined;
+  if (!("quotaAlerts" in value) || typeof value.quotaAlerts !== "boolean") return undefined;
+  return value as PublicSettings;
+}
+
+function readModelCount(json: unknown): number | undefined {
+  const value = rpcOutput(json);
+  if (typeof value !== "object" || value === null || !("count" in value)) return undefined;
+  return typeof value.count === "number" ? value.count : undefined;
+}
+
+function readQuotaAlert(
+  payload: unknown,
+): { readonly window: "week" | "month"; readonly pct: number; readonly tone: string } | undefined {
+  if (typeof payload !== "object" || payload === null) return undefined;
+  if (!("window" in payload) || !("pct" in payload) || !("tone" in payload)) return undefined;
+  const kind = payload.window;
+  const pct = payload.pct;
+  const tone = payload.tone;
+  if (kind !== "week" && kind !== "month") return undefined;
+  if (typeof pct !== "number" || typeof tone !== "string") return undefined;
+  return { window: kind, pct, tone };
+}
+
+export function createState(ctx: WindowContext): AppState {
+  const Server = ctx.GetService("Server");
+  const Toast = ctx.GetService("Toast");
+  const Dialog = ctx.GetService("Dialog");
+  const System = ctx.GetService("System");
+  const App = ctx.GetService("App");
+  const Layout = ctx.GetService("Layout");
+  const I18n = ctx.GetService("I18n");
+  const apiKeyEditor = ctx.CreateEditor("");
+  const searchEditor = ctx.CreateEditor("");
+
+  const dataSignal = ctx.CreateSignal();
+  const uiSignal = ctx.CreateSignal();
+  const clockSignal = ctx.CreateSignal();
+
+  let snapshot: SnapshotPayload | undefined;
+  let loadError: string | undefined;
+  let disposed = false;
+  let refreshing = false;
+  let refreshQueued = false;
+  let updatingModels = false;
+
+  const uiState: UiState = {
+    popoverRange: "24h",
+    panelRange: "7d",
+    panelTab: "usage",
+    catalogSort: "rank",
+    catalogFilter: "all",
+    expandedModels: false,
+  };
+
+  searchEditor.Changed.Connect(() => {
+    uiSignal.Fire();
+  });
+
+  function language(): Language {
+    if (snapshot) return snapshot.settings?.language ?? "en";
+    return App.Locale().toLowerCase().startsWith("id") ? "id" : "en";
+  }
+
+  function t(key: MessageKey, args?: Record<string, string | number>): string {
+    return translate(language(), key, args);
+  }
+
+  function currencyCode(): CurrencyCode {
+    return resolveCurrency(snapshot?.settings?.currency ?? "system", App.Locale());
+  }
+
+  function usdIdrRate(): number {
+    return snapshot?.catalogMeta?.usdIdrRate ?? 0;
+  }
+
+  function money(rupiah: number): string {
+    return formatMoney(rupiah, currencyCode(), usdIdrRate(), I18n);
+  }
+
+  function version(): string {
+    return [
+      dataSignal.Version(),
+      uiSignal.Version(),
+      App.Locale(),
+      snapshot?.fetchedAt ?? 0,
+      snapshot?.ready ? 1 : 0,
+    ].join(".");
+  }
+
+  function settingsVersion(): string {
+    return `${version()}.${apiKeyEditor.Version()}`;
+  }
+
+  function panelVersion(): string {
+    return `${version()}.${searchEditor.Version()}`;
+  }
+
+  function tickVersion(): string {
+    return `${version()}.${clockSignal.Version()}`;
+  }
+
+  async function refreshSnapshot(): Promise<void> {
+    if (disposed) return;
+    if (refreshing) {
+      refreshQueued = true;
+      return;
+    }
+    refreshing = true;
+    try {
+      const res = await Server.RpcAsync<unknown>("ockq", "snapshot", {});
+      if (disposed) return;
+      const payload = res.ok ? readSnapshotPayload(res.json) : undefined;
+      if (payload !== undefined) {
+        snapshot = payload;
+        loadError = undefined;
+      } else if (res.ok) {
+        loadError = "Unexpected snapshot payload";
+      } else {
+        loadError = res.error ?? `HTTP ${res.status}`;
+      }
+    } catch (err) {
+      if (!disposed) loadError = err instanceof Error ? err.message : String(err);
+    } finally {
+      refreshing = false;
+      dataSignal.Fire();
+      if (refreshQueued && !disposed) {
+        refreshQueued = false;
+        void refreshSnapshot();
+      }
+    }
+  }
+
+  function refresh(): void {
+    void (async () => {
+      try {
+        await Server.RpcAsync("ockq", "refresh", {});
+      } catch (err) {
+        loadError = err instanceof Error ? err.message : String(err);
+      }
+      await refreshSnapshot();
+    })();
+  }
+
+  async function saveSettings(
+    patch: SettingsPatchInput,
+    successKey?: MessageKey,
+  ): Promise<PublicSettings | undefined> {
+    try {
+      const res = await Server.RpcAsync<unknown>("ockq", "saveSettings", patch);
+      const saved = res.ok ? readSettingsPayload(res.json) : undefined;
+      if (saved === undefined) {
+        Toast.Error(t("settings.failed"), res.error ?? `HTTP ${res.status}`);
+        return undefined;
+      }
+      if (successKey) Toast.Success(translate(saved.language, successKey));
+      await refreshSnapshot();
+      return saved;
+    } catch (err) {
+      Toast.Error(t("settings.failed"), err instanceof Error ? err.message : String(err));
+      return undefined;
+    }
+  }
+
+  async function updateModels(): Promise<void> {
+    if (updatingModels) return;
+    const count = snapshot?.catalog.length ?? 0;
+    const confirmed = await Dialog.ConfirmAsync({
+      title: t("catalog.confirmTitle"),
+      body: t("catalog.confirmBody", { count }),
+      confirmLabel: t("catalog.confirm"),
+      cancelLabel: t("catalog.cancel"),
+    });
+    if (!confirmed) return;
+    updatingModels = true;
+    uiSignal.Fire();
+    try {
+      const res = await Server.RpcAsync<unknown>("ockq", "updateModels", {});
+      const count = res.ok ? readModelCount(res.json) : undefined;
+      if (count !== undefined) {
+        Toast.Success(t("catalog.updated"), t("catalog.updatedDesc", { count }));
+      } else {
+        Toast.Error(t("catalog.failed"), res.error ?? `HTTP ${res.status}`);
+      }
+    } catch (err) {
+      Toast.Error(t("catalog.failed"), err instanceof Error ? err.message : String(err));
+    } finally {
+      updatingModels = false;
+      uiSignal.Fire();
+    }
+  }
+
+  function showAlert(payload: unknown): void {
+    const alert = readQuotaAlert(payload);
+    if (!alert) return;
+    const title = t(alert.window === "week" ? "toast.alert.week" : "toast.alert.month", {
+      pct: alert.pct,
+    });
+    const window = snapshot?.plan?.windows[alert.window];
+    const description = window
+      ? t("toast.alert.body", {
+          used: Math.round(window.usedFrac * 100),
+          left: money(window.remainingRp),
+        })
+      : undefined;
+    Toast.Show({
+      title,
+      ...(description === undefined ? {} : { description }),
+      variant: alert.tone === "danger" ? "error" : "default",
+      icon: "window-analytics",
+      duration: 6,
+    });
+  }
+
+  // Initial load, then follow the server's push events and reconnect signal.
+  void refreshSnapshot();
+  Server.Connected.Connect((connected) => {
+    if (connected) void refreshSnapshot();
+  });
+  Server.OnEvent("rpc.ockq.", { allServers: true }).Connect((event) => {
+    if (event.type === "rpc.ockq.dataChanged") void refreshSnapshot();
+    else if (event.type === "rpc.ockq.quotaAlert") showAlert(event.data);
+  });
+
+  // Countdown ticker: the host's cooperative clock, not wall-clock timers.
+  const ticker = task.spawn(async () => {
+    while (!disposed) {
+      await task.wait(1);
+      if (disposed) break;
+      clockSignal.Fire();
+    }
+  });
+
+  ctx.Disposing.Connect(() => {
+    disposed = true;
+    task.cancel(ticker);
+  });
+
+  return {
+    context: {
+      toast: Toast,
+      dialog: Dialog,
+      system: System,
+      app: App,
+      layout: Layout,
+      i18n: I18n,
+      apiKeyEditor,
+      searchEditor,
+      snapshot: () => snapshot,
+      loadError: () => loadError,
+      now: () => Date.now(),
+      language,
+      t,
+      money,
+      currencyCode,
+      usdIdrRate,
+      version,
+      settingsVersion,
+      panelVersion,
+      tickVersion,
+      uiState,
+      fireUi: () => {
+        uiSignal.Fire();
+      },
+      refresh,
+      saveSettings,
+      updateModels,
+      isUpdatingModels: () => updatingModels,
+    },
+  };
+}
+
+/** Human "updated …" line for a fetched timestamp. */
+export function updatedLabel(app: AppContext, fetchedAt: number | undefined): string {
+  if (!fetchedAt || fetchedAt <= 0) return "";
+  const elapsed = app.now() - fetchedAt;
+  if (elapsed < 60_000) return app.t("updated.justNow");
+  return app.t("updated.ago", { when: formatElapsedSince(fetchedAt, app.now(), app.language()) });
+}

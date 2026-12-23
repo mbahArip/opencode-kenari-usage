@@ -5,10 +5,8 @@
     "target": "ESNext",
     "module": "Preserve",
     "moduleDetection": "force",
-    "jsx": "preserve",
-    "jsxImportSource": "solid-js",
     "allowJs": true,
-    "types": ["bun", "vite/client"],
+    "types": ["bun"],
 
     // Bundler mode
     "moduleResolution": "bundler",
@@ -27,5 +25,6 @@
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "noPropertyAccessFromIndexSignature": false
-  }
+  },
+  "include": ["lib", "types", "test", "index.ts", "rpc.ts", "scripts"]
 }

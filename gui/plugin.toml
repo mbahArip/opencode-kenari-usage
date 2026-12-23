@@ -1,0 +1,11 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "ockq"
+name = "Kenari Quota"
+version = "1.0.0"
+contract = "1.22"
+entry = "init.ts"
+description = "Kenari quota, usage and model catalog for OpenCode."
+capabilities = ["network", "server-rpc"]
+authors = ["mbahArip"]
+homepage = "https://github.com/mbahArip/opencode-kenari-usage"
+license = "MIT"

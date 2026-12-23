@@ -2,9 +2,9 @@
 // Reads the live 30d daily series and scores the old window-average projection
 // against the recent-rate projection. The API caps daily history at 30d.
 
-import type { BacktestSample } from "../src/lib/backtest.js";
-import { backtestWindows, summarizeBacktest } from "../src/lib/backtest.js";
-import { fetchDailySeries } from "../src/lib/kenari.js";
+import type { BacktestSample } from "../lib/backtest.js";
+import { backtestWindows, summarizeBacktest } from "../lib/backtest.js";
+import { fetchDailySeries } from "../lib/kenari.js";
 
 const apiKey = Bun.env.KENARI_API_KEY;
 if (!apiKey) throw new Error("Set KENARI_API_KEY to backtest against live daily usage.");

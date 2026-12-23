@@ -1,0 +1,12 @@
+#!/bin/sh
+# Refresh the bundled Kenari icon after pulling changes.
+if ! command -v bun >/dev/null 2>&1; then
+  echo "bun is not installed; skipping Kenari icon sync." >&2
+  exit 0
+fi
+
+bun run icon:sync
+if [ -n "$(git status --porcelain -- gui/icons/kenari.svg)" ]; then
+  git add gui/icons/kenari.svg
+  echo "Kenari icon updated and staged; commit it before pushing." >&2
+fi
