@@ -55,6 +55,7 @@ const UsagePointSchema = Schema.Struct({
   at: Schema.optional(Schema.Number),
   requests: Schema.Number,
   costRp: Schema.Number,
+  catalogRp: Schema.optional(Schema.Number),
 });
 
 const KenariSeriesSchema = Schema.Struct({
@@ -198,7 +199,7 @@ const kenariBalanceDoc = {
 
 const usagePointDoc = {
   type: "object",
-  properties: { label: str, at: num, requests: num, costRp: num },
+  properties: { label: str, at: num, requests: num, costRp: num, catalogRp: num },
   required: ["label", "requests", "costRp"],
   additionalProperties: false,
 } as const;

@@ -13,6 +13,7 @@ import type {
 } from "./types";
 
 export type PanelRange = "today" | "7d" | "30d";
+export type PanelMetric = "requests" | "cost";
 export type CatalogSort = "rank" | "name" | "price" | "discount";
 export type CatalogFilter = "all" | "included" | "free" | "promo";
 export type PanelTab = "usage" | "models";
@@ -20,6 +21,7 @@ export type PanelTab = "usage" | "models";
 export interface UiState {
   popoverRange: UsageRange;
   panelRange: PanelRange;
+  panelMetric: PanelMetric;
   panelTab: PanelTab;
   catalogSort: CatalogSort;
   catalogFilter: CatalogFilter;
@@ -46,6 +48,7 @@ export interface AppContext {
   readonly app: AppService;
   readonly layout: LayoutService;
   readonly i18n: I18nService;
+  readonly sessions: SessionsService;
   readonly apiKeyEditor: Editor;
   readonly searchEditor: Editor;
   readonly snapshot: () => SnapshotPayload | undefined;
@@ -152,6 +155,7 @@ export function createState(ctx: WindowContext): AppState {
   const App = ctx.GetService("App");
   const Layout = ctx.GetService("Layout");
   const I18n = ctx.GetService("I18n");
+  const Sessions = ctx.GetService("Sessions");
   const apiKeyEditor = ctx.CreateEditor("");
   const searchEditor = ctx.CreateEditor("");
 
@@ -169,6 +173,7 @@ export function createState(ctx: WindowContext): AppState {
   const uiState: UiState = {
     popoverRange: "24h",
     panelRange: "7d",
+    panelMetric: "requests",
     panelTab: "usage",
     catalogSort: "rank",
     catalogFilter: "all",
@@ -177,6 +182,12 @@ export function createState(ctx: WindowContext): AppState {
 
   searchEditor.Changed.Connect(() => {
     uiSignal.Fire();
+  });
+  Sessions.Changed.Connect(() => {
+    dataSignal.Fire();
+  });
+  Sessions.RoutedChanged.Connect(() => {
+    dataSignal.Fire();
   });
 
   function language(): Language {
@@ -371,6 +382,7 @@ export function createState(ctx: WindowContext): AppState {
       app: App,
       layout: Layout,
       i18n: I18n,
+      sessions: Sessions,
       apiKeyEditor,
       searchEditor,
       snapshot: () => snapshot,

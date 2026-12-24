@@ -19,8 +19,8 @@ export default plugin.defineWindow((ctx) => {
     id: "slot-quota",
     at: "composer.before",
     order: 998,
-    render: (view) =>
-      view.Memo("composer-slot", app.tickVersion(), () => renderComposer(view, app)),
+    render: (view, props) =>
+      view.Memo("composer-slot", app.tickVersion(), () => renderComposer(view, app, props)),
   });
 
   ctx.AddPanel({

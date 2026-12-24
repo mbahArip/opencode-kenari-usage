@@ -114,6 +114,7 @@ export interface UsagePoint {
   readonly at?: number;
   readonly requests: number;
   readonly costRp: number;
+  readonly catalogRp?: number;
 }
 
 export interface ModelPoint {

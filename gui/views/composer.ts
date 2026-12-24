@@ -115,8 +115,35 @@ function usageIndicator(app: AppContext, which: "week" | "month"): UiNode | null
     ui.text(tooltipText),
   ]);
 }
-export function renderComposer(_view: View, app: AppContext): UiNode {
+type MascotState = "idle" | "thinking" | "working" | "error" | "done" | "analyzing";
+
+function mascotStateFor(session: Session | null): MascotState {
+  if (!session) return "idle";
+  if (session.status === "error") return "error";
+  if (session.status === "waiting-permission" || session.status === "waiting-question") {
+    return "analyzing";
+  }
+  if (session.busy) return "working";
+  return "idle";
+}
+
+function mascotAnimation(state: MascotState) {
+  return ui.image({
+    key: `ockq:animation`,
+    src: `animations/kenari-${state}.gif`,
+    h: SIZE["3xl"],
+  });
+}
+
+export function renderComposer(
+  _view: View,
+  app: AppContext,
+  props: ComposerBeforeSlotProps,
+): UiNode {
   const snapshot = app.snapshot();
+  const session = props.sessionId
+    ? app.sessions.Get(props.sessionId, props.server)
+    : app.sessions.Routed();
   const children = [];
 
   // Left side (Popover)
@@ -151,6 +178,7 @@ export function renderComposer(_view: View, app: AppContext): UiNode {
     ui.row({ gap: SIZE.sm, justify: "end", align: "center" }, [
       usageIndicator(app, "week"),
       usageIndicator(app, "month"),
+      mascotAnimation(mascotStateFor(session)),
     ]),
   );
 

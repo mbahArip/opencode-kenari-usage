@@ -1,7 +1,7 @@
 import ui from "@opencode/ui";
 import { formatElapsed } from "./format";
 import type { AppContext } from "./state";
-import type { IndicatorDirection, IndicatorStyle, QuotaTone, SnapshotPayload } from "./types";
+import type { CatalogModel, IndicatorDirection, QuotaTone, SnapshotPayload } from "./types";
 
 export const KENARI_ICON = "ockq:kenari";
 export const SIZE = {
@@ -34,20 +34,6 @@ export function Header(
     ui.text(app.t("popover.title"), { size: TEXTSIZE.lg, weight: "semibold", grow: 1 }),
     ...(extra ?? []),
   ]);
-}
-
-/**
- * Step-quantized usage icon: `ockq:<indicator>/<0..100>` (see scripts/gen-indicators.ts).
- * `used` fills as usage grows; `remaining` starts full and drains as usage grows.
- */
-export function quotaIndicatorIcon(
-  style: IndicatorStyle,
-  direction: IndicatorDirection,
-  usedPct: number,
-): IconName {
-  const usedStep = Math.min(100, Math.max(0, Math.ceil(usedPct / 5) * 5));
-  const step = direction === "remaining" ? 100 - usedStep : usedStep;
-  return `ockq:${style}/${step}`;
 }
 
 /** Progress-bar fraction for the indicator fill direction. */
@@ -91,23 +77,117 @@ export function resetNode(app: AppContext, resetsAt: string | undefined): UiNode
   return ui.text(resetLabel(app, resetsAt), { size: TEXTSIZE.default, color: "text-weaker" });
 }
 
-const PROVIDER_PALETTE = [
-  "#f472b6",
-  "#60a5fa",
-  "#34d399",
-  "#fbbf24",
-  "#a78bfa",
-  "#fb923c",
-  "#22d3ee",
-  "#f87171",
-] as const;
+function hslToHex(hue: number, saturation: number, lightness: number): string {
+  const a = saturation * Math.min(lightness, 1 - lightness);
+  const channel = (n: number): string => {
+    const k = (n + hue / 30) % 12;
+    const value = lightness - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(value * 255)
+      .toString(16)
+      .padStart(2, "0");
+  };
+  return `#${channel(0)}${channel(8)}${channel(4)}`;
+}
 
-export function providerColor(provider: string): string {
-  let hash = 0;
-  for (let i = 0; i < provider.length; i += 1) {
-    hash = (hash * 31 + provider.charCodeAt(i)) >>> 0;
+function hashOf(value: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
   }
-  return PROVIDER_PALETTE[hash % PROVIDER_PALETTE.length] ?? PROVIDER_PALETTE[0];
+  // Final avalanche so similar model names (deepseek-v4-1 vs deepseek-v4-pro) diverge.
+  hash ^= hash >>> 16;
+  hash = Math.imul(hash, 0x45d9f3b);
+  hash ^= hash >>> 16;
+  return hash >>> 0;
+}
+
+const PROVIDER_ORDER: ReadonlyArray<string> = [
+  "deepseek",
+  "meta",
+  "kenari",
+  "openai",
+  "anthropic",
+  "google",
+  "qwen",
+  "moonshotai",
+  "x-ai",
+  "nvidia",
+  "mistralai",
+  "z-ai",
+  "amazon",
+  "liquid",
+  "minimax",
+  "tencent",
+  "upstage",
+  "xiaomi",
+];
+
+// Golden-angle stepping gives every successive entry a well-separated hue.
+const GOLDEN_ANGLE = 137.508;
+
+/** Provider chip color: evenly spread across the hue wheel by provider order. */
+export function providerColor(provider: string): string {
+  const slug = provider.toLowerCase();
+  const index = PROVIDER_ORDER.indexOf(slug);
+  const hue = index >= 0 ? (index * GOLDEN_ANGLE) % 360 : hashOf(provider) % 360;
+  return hslToHex(hue, 0.55, 0.5);
+}
+
+/** Per-model hex color, brighter and separate from provider chip colors. */
+export function modelColor(model: string, catalog: ReadonlyArray<CatalogModel>): string {
+  const bare = model.slice(model.lastIndexOf("/") + 1);
+  const index = catalog.findIndex((item) => item.id === bare);
+  // Hash fallback spreads unknown models around the wheel instead of pinning them to one hue.
+  const hue = index >= 0 ? ((index + 1) * GOLDEN_ANGLE) % 360 : hashOf(bare) % 360;
+  return hslToHex(hue, 0.78, 0.66);
+}
+
+/** Provider for an OpenCode model key, resolved through the Kenari catalog. */
+export function providerForModel(model: string, catalog: ReadonlyArray<CatalogModel>): string {
+  const bare = model.slice(model.lastIndexOf("/") + 1);
+  const entry = catalog.find((item) => item.id === bare);
+  if (entry) return entry.provider;
+  const slash = model.indexOf("/");
+  return slash < 0 ? "unknown" : model.slice(0, slash);
+}
+
+/** Black or white, whichever stays readable on the given hex background. */
+export function contrastTextColor(hex: string): HexColor {
+  const raw = hex.replace("#", "");
+  const full = raw.length === 3 ? [...raw].map((c) => `${c}${c}`).join("") : raw.slice(0, 6);
+  const r = Number.parseInt(full.slice(0, 2), 16) / 255;
+  const g = Number.parseInt(full.slice(2, 4), 16) / 255;
+  const b = Number.parseInt(full.slice(4, 6), 16) / 255;
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return luminance > 0.55 ? "#000000" : "#ffffff";
+}
+
+const PROVIDER_ICONS: Record<string, IconName> = {
+  amazon: "ockq:provider/amazon",
+  anthropic: "ockq:provider/anthropic",
+  deepseek: "ockq:provider/deepseek",
+  google: "ockq:provider/google",
+  kenari: "ockq:provider/kenari",
+  liquid: "ockq:provider/liquid",
+  meta: "ockq:provider/meta",
+  minimax: "ockq:provider/minimax",
+  mistralai: "ockq:provider/mistralai",
+  moonshotai: "ockq:provider/moonshotai",
+  nvidia: "ockq:provider/nvidia",
+  openai: "ockq:provider/openai",
+  qwen: "ockq:provider/qwen",
+  tencent: "ockq:provider/tencent",
+  upstage: "ockq:provider/upstage",
+  "x-ai": "ockq:provider/x-ai",
+  xiaomi: "ockq:provider/xiaomi",
+  "z-ai": "ockq:provider/z-ai",
+} as const;
+
+/** Provider icon name; falls back to the builtin archive glyph. */
+export function providerIcon(provider: string): IconName {
+  const slug = provider.toLowerCase().replace(/[^a-z0-9-]/g, "");
+  return PROVIDER_ICONS[slug] ?? "providers";
 }
 
 export function splitModelKey(model: string): { provider: string; name: string } {

@@ -62,6 +62,7 @@ type Attempt<T> =
 interface LogRow {
   readonly at: number;
   readonly costRp: number;
+  readonly catalogRp: number;
 }
 
 let modelNameCache: { readonly at: number; readonly names: Record<string, string> } | undefined;
@@ -218,6 +219,7 @@ function readDailySeries(body: unknown): ReadonlyArray<UsagePoint> {
         at: Number.isFinite(timestamp) ? timestamp : undefined,
         requests: toNumber(getPath(row, "requests")) ?? 0,
         costRp: (toNumber(getPath(row, "cost_micro_idr")) ?? 0) / MICRO,
+        catalogRp: (toNumber(getPath(row, "catalog_micro_idr")) ?? 0) / MICRO,
       },
     ];
   });
@@ -239,6 +241,7 @@ function hourBuckets(
       at: from,
       requests: hits.length,
       costRp: hits.reduce((sum, row) => sum + row.costRp, 0),
+      catalogRp: hits.reduce((sum, row) => sum + row.catalogRp, 0),
     };
   });
 }
@@ -269,7 +272,11 @@ async function fetchLogRows(apiKey: string, signal?: AbortSignal): Promise<Reado
     for (const row of data) {
       const at = toNumber(getPath(row, "created_at"));
       if (at === undefined) continue;
-      rows.push({ at: at * 1000, costRp: (toNumber(getPath(row, "cost_micro_idr")) ?? 0) / MICRO });
+      rows.push({
+        at: at * 1000,
+        costRp: (toNumber(getPath(row, "cost_micro_idr")) ?? 0) / MICRO,
+        catalogRp: (toNumber(getPath(row, "catalog_micro_idr")) ?? 0) / MICRO,
+      });
     }
     if (getPath(body, "has_more") !== true || data.length < LOG_PAGE_SIZE) break;
   }

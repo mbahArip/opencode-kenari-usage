@@ -531,7 +531,7 @@ export function renderPopover(view: View, app: AppContext): UiNode {
         [
           Header(app),
           ui.select({
-            key: `popover-range`,
+            key: `ockq:popover-range`,
             value: range,
             options: RANGES.map((value) => ({ value, label: t(RANGE_KEYS[value]) })),
             label: t("popover.range"),
