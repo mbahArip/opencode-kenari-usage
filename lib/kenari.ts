@@ -206,6 +206,10 @@ function dayLabel(date: string): string {
   return `${month} ${day}`;
 }
 
+function startOfUtcDay(ms: number): number {
+  return Math.floor(ms / DAY_MS) * DAY_MS;
+}
+
 function readDailySeries(body: unknown): ReadonlyArray<UsagePoint> {
   const rows = getPath(body, "data");
   if (!Array.isArray(rows)) return [];
@@ -222,6 +226,21 @@ function readDailySeries(body: unknown): ReadonlyArray<UsagePoint> {
         catalogRp: (toNumber(getPath(row, "catalog_micro_idr")) ?? 0) / MICRO,
       },
     ];
+  });
+}
+
+interface DailyDatum {
+  readonly point: UsagePoint;
+  readonly startMs: number;
+  readonly endMs: number;
+}
+
+function readDailyData(body: unknown, now: number): ReadonlyArray<DailyDatum> {
+  return readDailySeries(body).flatMap((point) => {
+    if (point.at === undefined) return [];
+    const startMs = startOfUtcDay(point.at);
+    const endMs = Math.min(startMs + DAY_MS - 1, now);
+    return [{ point, startMs, endMs }];
   });
 }
 
@@ -289,7 +308,36 @@ export async function fetchDailySeries(
   signal?: AbortSignal,
 ): Promise<ReadonlyArray<UsagePoint>> {
   const body = await getJson(`${BASE}/usage/daily?range=${range}`, apiKey, signal, "low");
-  return readDailySeries(body);
+  // Only the 7d window gets per-day `usage` enrichment (7 extra calls). The 30d
+  // window keeps the raw daily buckets to stay inside the 60 req/min budget;
+  // the GUI marks its Cost mode as estimated when buckets carry no value.
+  if (range !== "7d") return readDailySeries(body);
+  const data = readDailyData(body, Date.now());
+  if (data.length === 0) return [];
+  return Promise.all(
+    data.map(async ({ point, startMs, endMs }) => {
+      let block: UsageBlock | undefined;
+      try {
+        block = await fetchUsageTotals(apiKey, startMs, endMs, signal);
+      } catch (err) {
+        if (signal?.aborted) throw err;
+        block = undefined;
+      }
+      return { ...point, catalogRp: block?.catalogRp ?? 0 };
+    }),
+  );
+}
+
+async function fetchUsageTotals(
+  apiKey: string,
+  startMs: number,
+  endMs: number,
+  signal?: AbortSignal,
+): Promise<UsageBlock | undefined> {
+  const start = Math.floor(startMs / 1000);
+  const end = Math.floor(endMs / 1000);
+  const body = await getJson(`${BASE}/usage?start=${start}&end=${end}`, apiKey, signal, "low");
+  return readUsage(body);
 }
 
 async function fetchModelNames(

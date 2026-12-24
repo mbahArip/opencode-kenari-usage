@@ -86,6 +86,8 @@ const en = {
   "panel.detail": "Detail",
   "panel.metric.requests": "Requests",
   "panel.metric.cost": "Cost",
+  "panel.metric.estimated": "Cost (estimated)",
+  "panel.metric.estimatedNote": "Daily values prorated from the range total",
 
   "catalog.title": "Model catalog",
   "catalog.sync": "Update kenari models",
@@ -276,6 +278,8 @@ const id: Record<MessageKey, string> = {
   "panel.detail": "Detail",
   "panel.metric.requests": "Permintaan",
   "panel.metric.cost": "Biaya",
+  "panel.metric.estimated": "Biaya (estimasi)",
+  "panel.metric.estimatedNote": "Nilai harian diprorata dari total rentang",
 
   "catalog.title": "Katalog model",
   "catalog.sync": "Perbarui model kenari",

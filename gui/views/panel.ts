@@ -234,7 +234,11 @@ function renderUsage(view: View, app: AppContext): UiNode {
         ? app.money(slice.cost * rate)
         : formatUsd(slice.cost, app.i18n);
 
+  const topModel = parts.length > 0 ? parts[0].model : undefined;
+  const chartColor =
+    topModel === undefined ? undefined : ui.hex(modelColor(topModel, snapshot.catalog));
   let chartValues: ReadonlyArray<number> = [];
+  let chartEstimated = false;
   if (series !== undefined) {
     if (metric === "requests") {
       chartValues = series.map((point) => point.requests);
@@ -242,10 +246,12 @@ function renderUsage(view: View, app: AppContext): UiNode {
       const direct = series.map((point) => point.catalogRp ?? point.costRp);
       const totalRequests = series.reduce((sum, point) => sum + point.requests, 0);
       const rangeCatalog = usage?.catalogRp ?? 0;
-      chartValues =
-        direct.some((value) => value > 0) || rangeCatalog <= 0 || totalRequests <= 0
-          ? direct
-          : series.map((point) => (point.requests / totalRequests) * rangeCatalog);
+      if (direct.some((value) => value > 0) || rangeCatalog <= 0 || totalRequests <= 0) {
+        chartValues = direct;
+      } else {
+        chartValues = series.map((point) => (point.requests / totalRequests) * rangeCatalog);
+        chartEstimated = true;
+      }
     }
   }
 
@@ -321,12 +327,21 @@ function renderUsage(view: View, app: AppContext): UiNode {
                       {
                         name: t(METRIC_KEYS[metric]),
                         values: [...chartValues],
+                        ...(chartColor === undefined ? {} : { color: chartColor }),
                       },
                     ],
                     height: 160,
                     w: "full",
-                    label: t(METRIC_KEYS[metric]),
+                    label: chartEstimated ? t("panel.metric.estimated") : t(METRIC_KEYS[metric]),
                   }),
+                  ...(chartEstimated
+                    ? [
+                        ui.text(t("panel.metric.estimatedNote"), {
+                          size: TEXTSIZE.sm,
+                          color: "text-weak",
+                        }),
+                      ]
+                    : []),
                 ],
               )
             : ui.col(

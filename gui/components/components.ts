@@ -102,45 +102,71 @@ function hashOf(value: string): number {
   return hash >>> 0;
 }
 
-const PROVIDER_ORDER: ReadonlyArray<string> = [
-  "deepseek",
-  "meta",
-  "kenari",
-  "openai",
-  "anthropic",
-  "google",
-  "qwen",
-  "moonshotai",
-  "x-ai",
-  "nvidia",
-  "mistralai",
-  "z-ai",
-  "amazon",
-  "liquid",
-  "minimax",
-  "tencent",
-  "upstage",
-  "xiaomi",
-];
+const PROVIDER_COLORS: Record<string, HexColor> = {
+  // Official brand colors; curated for readability on dark chips (contrastTextColor
+  // picks black/white text). Sources: OpenAI green #10A37F, Anthropic orange #D97757,
+  // DeepSeek #4D6BFE, Google #4285F4, Meta #0668E1, Kenari brick #B5362A (media kit),
+  // Moonshot/Kimi #FEC230, Qwen violet #615CED, Mistral #FA520F, NVIDIA #76B900,
+  // Liquid #5603AD, MiniMax #E2167E, Tencent #0052D9, Amazon #FF9900, Xiaomi #FF6900,
+  // Upstage #908AF9, xAI mid-grey #8A8A8A (brand is monochrome), Z.ai light blue #00A3FF.
+  amazon: "#FF9900",
+  anthropic: "#D97757",
+  deepseek: "#4D6BFE",
+  google: "#4285F4",
+  kenari: "#B5362A",
+  liquid: "#5603AD",
+  meta: "#0668E1",
+  minimax: "#E2167E",
+  mistralai: "#FA520F",
+  moonshotai: "#FEC230",
+  nvidia: "#76B900",
+  openai: "#10A37F",
+  qwen: "#615CED",
+  tencent: "#0052D9",
+  upstage: "#908AF9",
+  "x-ai": "#8A8A8A",
+  xiaomi: "#FF6900",
+  "z-ai": "#00A3FF",
+} as const;
 
-// Golden-angle stepping gives every successive entry a well-separated hue.
-const GOLDEN_ANGLE = 137.508;
-
-/** Provider chip color: evenly spread across the hue wheel by provider order. */
+/** Provider chip color: official brand colors; hash fallback for unknown providers. */
 export function providerColor(provider: string): string {
   const slug = provider.toLowerCase();
-  const index = PROVIDER_ORDER.indexOf(slug);
-  const hue = index >= 0 ? (index * GOLDEN_ANGLE) % 360 : hashOf(provider) % 360;
-  return hslToHex(hue, 0.55, 0.5);
+  return PROVIDER_COLORS[slug] ?? hslToHex(hashOf(provider) % 360, 0.55, 0.5);
 }
 
-/** Per-model hex color, brighter and separate from provider chip colors. */
+/** Per-model hex color: a lighter/darker variation of its provider color. */
 export function modelColor(model: string, catalog: ReadonlyArray<CatalogModel>): string {
   const bare = model.slice(model.lastIndexOf("/") + 1);
-  const index = catalog.findIndex((item) => item.id === bare);
-  // Hash fallback spreads unknown models around the wheel instead of pinning them to one hue.
-  const hue = index >= 0 ? ((index + 1) * GOLDEN_ANGLE) % 360 : hashOf(bare) % 360;
-  return hslToHex(hue, 0.78, 0.66);
+  const providerSlug = providerForModel(model, catalog).toLowerCase();
+  const base = PROVIDER_COLORS[providerSlug];
+  const rgb = base === undefined ? undefined : hexToRgb(base);
+  if (!rgb) return hslToHex(hashOf(bare) % 360, 0.78, 0.66);
+  // Deterministic lightness walk away from the provider color in 4 steps
+  // (uses only the model name, so siblings stay stable and distinct).
+  const variation = (hashOf(bare) % 4) - 1.5; // -1.5, -0.5, +0.5, +1.5
+  const lightness = Math.min(0.72, Math.max(0.32, 0.52 + variation * 0.07));
+  return hslToHex(rgbToHue(rgb), 0.72, lightness);
+}
+
+function hexToRgb(hex: string): { r: number; g: number; b: number } {
+  const raw = hex.replace("#", "");
+  const full = raw.length === 3 ? [...raw].map((c) => `${c}${c}`).join("") : raw.slice(0, 6);
+  return {
+    r: Number.parseInt(full.slice(0, 2), 16) / 255,
+    g: Number.parseInt(full.slice(2, 4), 16) / 255,
+    b: Number.parseInt(full.slice(4, 6), 16) / 255,
+  };
+}
+
+function rgbToHue({ r, g, b }: { r: number; g: number; b: number }): number {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  if (max === min) return 0;
+  const delta = max - min;
+  if (max === r) return ((g - b) / delta + (g < b ? 6 : 0)) * 60;
+  if (max === g) return ((b - r) / delta + 2) * 60;
+  return ((r - g) / delta + 4) * 60;
 }
 
 /** Provider for an OpenCode model key, resolved through the Kenari catalog. */

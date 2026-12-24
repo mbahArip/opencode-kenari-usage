@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { fetchKenari } from "../lib/kenari.js";
+import { fetchDailySeries, fetchKenari } from "../lib/kenari.js";
 import { configureRateLimit, resetRateLimit } from "../lib/ratelimit.js";
 
 const originalFetch = globalThis.fetch;
@@ -181,7 +181,32 @@ function defaultRoute(url: URL): Route {
   if (url.pathname.endsWith("/usage/log")) return { body: logBody };
   if (url.pathname.endsWith("/models")) return { body: modelsBody };
   if (url.pathname.endsWith("/usage")) {
-    return { body: usageBody(url.searchParams.get("range") ?? "") };
+    if (!url.searchParams.has("start")) {
+      return { body: usageBody(url.searchParams.get("range") ?? "") };
+    }
+    const start = Number(url.searchParams.get("start"));
+    const dayIndex = Math.round((start * 1000 - Date.parse("2026-11-18T00:00:00Z")) / 86_400_000);
+    return {
+      body: {
+        object: "usage.summary",
+        start,
+        end: Number(url.searchParams.get("end")),
+        data: [
+          {
+            model: "kenari/muse-spark",
+            billing_kind: "plan",
+            requests: 1,
+            prompt_tokens: 10,
+            completion_tokens: 5,
+            cached_prompt_tokens: 0,
+            cache_write_prompt_tokens: 0,
+            cost_micro_idr: 0,
+            catalog_micro_idr: (dayIndex + 1) * 1_000_000,
+          },
+        ],
+        total: {},
+      },
+    };
   }
   return { status: 404 };
 }
@@ -253,6 +278,29 @@ describe("fetchKenari", () => {
     expect(week[6]?.requests).toBe(6);
     expect(week[6]?.costRp).toBeCloseTo(6);
     expect(view.series?.["30d"]?.length).toBe(30);
+  });
+
+  test("enriches 7d daily buckets with real per-day catalog cost", async () => {
+    stubFetch(defaultRoute);
+    const week = await fetchDailySeries("kn-test", "7d");
+    expect(week.length).toBe(7);
+    // Not prorated: day 3 carries 3 requests but day-3 pricing (4 Rp).
+    expect(week[3]?.requests).toBe(3);
+    expect(week[3]?.catalogRp).toBeCloseTo(4);
+    expect(week[6]?.requests).toBe(6);
+    expect(week[6]?.catalogRp).toBeCloseTo(7);
+  });
+
+  test("leaves 30d daily buckets raw to stay inside the rate budget", async () => {
+    let usageCalls = 0;
+    stubFetch((url) => {
+      if (url.pathname.endsWith("/usage") && url.searchParams.has("start")) usageCalls += 1;
+      return defaultRoute(url);
+    });
+    const month = await fetchDailySeries("kn-test", "30d");
+    expect(month.length).toBe(30);
+    expect(month.every((point) => (point.catalogRp ?? 0) === 0)).toBe(true);
+    expect(usageCalls).toBe(0);
   });
 
   test("maps model display names", async () => {
