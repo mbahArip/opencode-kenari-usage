@@ -3,7 +3,10 @@ import { type MessageKey, translate } from "./i18n";
 import type {
   CurrencyCode,
   CurrencyPreference,
+  IndicatorDirection,
+  IndicatorStyle,
   Language,
+  PacePrecision,
   PublicSettings,
   SnapshotPayload,
   UsageRange,
@@ -28,6 +31,9 @@ export interface SettingsPatchInput {
   clearApiKey?: boolean;
   language?: Language;
   currency?: CurrencyPreference;
+  indicator?: IndicatorStyle;
+  indicatorDirection?: IndicatorDirection;
+  pacePrecision?: PacePrecision;
   refreshSeconds?: number;
   quotaAlerts?: boolean;
 }
@@ -35,6 +41,7 @@ export interface SettingsPatchInput {
 export interface AppContext {
   readonly toast: ToastService;
   readonly dialog: DialogService;
+  readonly popover: PopoverService;
   readonly system: SystemService;
   readonly app: AppService;
   readonly layout: LayoutService;
@@ -48,6 +55,7 @@ export interface AppContext {
   readonly t: (key: MessageKey, args?: Record<string, string | number>) => string;
   readonly money: (rupiah: number) => string;
   readonly currencyCode: () => CurrencyCode;
+  readonly pacePrecision: () => PacePrecision;
   readonly usdIdrRate: () => number;
   readonly version: () => string;
   readonly settingsVersion: () => string;
@@ -99,6 +107,18 @@ function readSettingsPayload(json: unknown): PublicSettings | undefined {
     return undefined;
   }
   if (!("currency" in value)) return undefined;
+  if (!("indicator" in value) || (value.indicator !== "ring" && value.indicator !== "bar")) {
+    return undefined;
+  }
+  if (
+    !("indicatorDirection" in value) ||
+    (value.indicatorDirection !== "used" && value.indicatorDirection !== "remaining")
+  ) {
+    return undefined;
+  }
+  if (!("pacePrecision" in value) || (value.pacePrecision !== 1 && value.pacePrecision !== 2)) {
+    return undefined;
+  }
   if (!("refreshSeconds" in value) || typeof value.refreshSeconds !== "number") return undefined;
   if (!("quotaAlerts" in value) || typeof value.quotaAlerts !== "boolean") return undefined;
   return value as PublicSettings;
@@ -127,6 +147,7 @@ export function createState(ctx: WindowContext): AppState {
   const Server = ctx.GetService("Server");
   const Toast = ctx.GetService("Toast");
   const Dialog = ctx.GetService("Dialog");
+  const Popover = ctx.GetService("Popover");
   const System = ctx.GetService("System");
   const App = ctx.GetService("App");
   const Layout = ctx.GetService("Layout");
@@ -173,6 +194,10 @@ export function createState(ctx: WindowContext): AppState {
 
   function usdIdrRate(): number {
     return snapshot?.catalogMeta?.usdIdrRate ?? 0;
+  }
+
+  function pacePrecision(): PacePrecision {
+    return snapshot?.settings.pacePrecision ?? 2;
   }
 
   function money(rupiah: number): string {
@@ -341,6 +366,7 @@ export function createState(ctx: WindowContext): AppState {
     context: {
       toast: Toast,
       dialog: Dialog,
+      popover: Popover,
       system: System,
       app: App,
       layout: Layout,
@@ -354,6 +380,7 @@ export function createState(ctx: WindowContext): AppState {
       t,
       money,
       currencyCode,
+      pacePrecision,
       usdIdrRate,
       version,
       settingsVersion,

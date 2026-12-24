@@ -22,6 +22,7 @@
     "check": "biome check --write .",
     "backtest": "bun scripts/backtest.ts",
     "icon:sync": "bun scripts/sync-icon.ts",
+    "icon:generate": "bun scripts/gen-indicators.ts",
     "hooks:install": "git config core.hooksPath .githooks",
     "prepare": "git config core.hooksPath .githooks"
   },

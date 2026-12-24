@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { fetchKenari } from "../lib/kenari.js";
+import { configureRateLimit, resetRateLimit } from "../lib/ratelimit.js";
 
 const originalFetch = globalThis.fetch;
 const NOW = Date.parse("2026-11-24T10:30:00Z");
@@ -7,12 +8,19 @@ const NOW = Date.parse("2026-11-24T10:30:00Z");
 let clock: ReturnType<typeof spyOn<typeof Date, "now">>;
 
 beforeEach(() => {
+  resetRateLimit();
+  configureRateLimit({
+    minIntervalMs: 0,
+    maxInWindow: Number.POSITIVE_INFINITY,
+    defaultRetryAfterMs: 0,
+  });
   clock = spyOn(Date, "now").mockReturnValue(NOW);
 });
 
 afterEach(() => {
   clock.mockRestore();
   globalThis.fetch = originalFetch;
+  resetRateLimit();
 });
 
 type Route = { readonly status?: number; readonly body?: unknown };

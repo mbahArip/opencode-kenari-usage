@@ -17,6 +17,7 @@ import type {
 } from "../types/snapshot.js";
 import { fetchWithAuth } from "./auth.js";
 import { getPath, toNumber, toStringValue } from "./path.js";
+import { type RequestPriority, scheduleRequest } from "./ratelimit.js";
 
 const ORIGIN = "https://kenari.id";
 const BASE = `${ORIGIN}/v1`;
@@ -88,13 +89,18 @@ async function readJson(res: Response): Promise<unknown> {
   return res.json();
 }
 
-async function getJson(url: string, apiKey: string, signal?: AbortSignal): Promise<unknown> {
-  const res = await fetchWithAuth(url, apiKey, { signal });
+async function getJson(
+  url: string,
+  apiKey: string,
+  signal?: AbortSignal,
+  priority: RequestPriority = "high",
+): Promise<unknown> {
+  const res = await scheduleRequest(priority, () => fetchWithAuth(url, apiKey, { signal }), signal);
   return readJson(res);
 }
 
 async function getPublicJson(url: string, signal?: AbortSignal): Promise<unknown> {
-  const res = await fetch(url, { signal });
+  const res = await scheduleRequest("low", () => fetch(url, { signal }), signal);
   return readJson(res);
 }
 
@@ -256,6 +262,7 @@ async function fetchLogRows(apiKey: string, signal?: AbortSignal): Promise<Reado
       `${BASE}/usage/log?range=24h&limit=${LOG_PAGE_SIZE}&page=${page}`,
       apiKey,
       signal,
+      "low",
     );
     const data = getPath(body, "data");
     if (!Array.isArray(data)) break;
@@ -274,7 +281,7 @@ export async function fetchDailySeries(
   range: "7d" | "30d",
   signal?: AbortSignal,
 ): Promise<ReadonlyArray<UsagePoint>> {
-  const body = await getJson(`${BASE}/usage/daily?range=${range}`, apiKey, signal);
+  const body = await getJson(`${BASE}/usage/daily?range=${range}`, apiKey, signal, "low");
   return readDailySeries(body);
 }
 
@@ -284,7 +291,7 @@ async function fetchModelNames(
 ): Promise<Record<string, string>> {
   if (modelNameCache && Date.now() - modelNameCache.at < MODEL_CACHE_MS)
     return modelNameCache.names;
-  const body = await getJson(`${BASE}/models`, apiKey, signal);
+  const body = await getJson(`${BASE}/models`, apiKey, signal, "low");
   const rows = getPath(body, "data");
   if (!Array.isArray(rows)) throw new Error("no data");
   const names = rows.reduce<Record<string, string>>((map, row) => {

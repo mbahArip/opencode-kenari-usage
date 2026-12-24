@@ -1,11 +1,15 @@
 import { Schema } from "effect";
 import {
   DEFAULT_SETTINGS,
+  type IndicatorDirection,
+  type IndicatorStyle,
   MAX_REFRESH_SECONDS,
   MIN_REFRESH_SECONDS,
+  type PacePrecision,
   type PublicSettings,
   type Settings,
-  SettingsPatch,
+  type SettingsPatch,
+  StoredSettingsPatch,
 } from "../types/config.js";
 
 const SETTINGS_KEY = "settings";
@@ -20,12 +24,30 @@ function clampRefresh(seconds: number): number {
   return Math.min(MAX_REFRESH_SECONDS, Math.max(MIN_REFRESH_SECONDS, Math.round(seconds)));
 }
 
+function asIndicator(value: string | undefined, fallback: IndicatorStyle): IndicatorStyle {
+  return value === "ring" || value === "bar" ? value : fallback;
+}
+
+function asIndicatorDirection(
+  value: string | undefined,
+  fallback: IndicatorDirection,
+): IndicatorDirection {
+  return value === "used" || value === "remaining" ? value : fallback;
+}
+
+function asPacePrecision(value: number | undefined, fallback: PacePrecision): PacePrecision {
+  return value === 1 || value === 2 ? value : fallback;
+}
+
 export function applySettingsPatch(base: Settings, patch: SettingsPatch): Settings {
   const trimmed = patch.apiKey?.trim();
   return {
     apiKey: patch.clearApiKey === true ? "" : trimmed ? trimmed : base.apiKey,
     language: patch.language ?? base.language,
     currency: patch.currency ?? base.currency,
+    indicator: patch.indicator ?? base.indicator,
+    indicatorDirection: patch.indicatorDirection ?? base.indicatorDirection,
+    pacePrecision: patch.pacePrecision ?? base.pacePrecision,
     refreshSeconds: clampRefresh(patch.refreshSeconds ?? base.refreshSeconds),
     quotaAlerts: patch.quotaAlerts ?? base.quotaAlerts,
   };
@@ -34,8 +56,21 @@ export function applySettingsPatch(base: Settings, patch: SettingsPatch): Settin
 export function parseSettings(raw: unknown): Settings {
   if (raw === undefined) return { ...DEFAULT_SETTINGS };
   try {
-    const parsed = Schema.decodeUnknownSync(SettingsPatch)(raw);
-    return applySettingsPatch(DEFAULT_SETTINGS, parsed);
+    const parsed = Schema.decodeUnknownSync(StoredSettingsPatch)(raw);
+    return applySettingsPatch(DEFAULT_SETTINGS, {
+      ...(parsed.apiKey === undefined ? {} : { apiKey: parsed.apiKey }),
+      ...(parsed.clearApiKey === undefined ? {} : { clearApiKey: parsed.clearApiKey }),
+      ...(parsed.language === undefined ? {} : { language: parsed.language }),
+      ...(parsed.currency === undefined ? {} : { currency: parsed.currency }),
+      indicator: asIndicator(parsed.indicator, DEFAULT_SETTINGS.indicator),
+      indicatorDirection: asIndicatorDirection(
+        parsed.indicatorDirection,
+        DEFAULT_SETTINGS.indicatorDirection,
+      ),
+      pacePrecision: asPacePrecision(parsed.pacePrecision, DEFAULT_SETTINGS.pacePrecision),
+      ...(parsed.refreshSeconds === undefined ? {} : { refreshSeconds: parsed.refreshSeconds }),
+      ...(parsed.quotaAlerts === undefined ? {} : { quotaAlerts: parsed.quotaAlerts }),
+    });
   } catch (err) {
     console.warn("[ockq] stored settings unreadable, using defaults", err);
     return { ...DEFAULT_SETTINGS };
@@ -51,6 +86,9 @@ export function publicSettings(settings: Settings): PublicSettings {
     apiKeyPreview: preview,
     language: settings.language,
     currency: settings.currency,
+    indicator: settings.indicator,
+    indicatorDirection: settings.indicatorDirection,
+    pacePrecision: settings.pacePrecision,
     refreshSeconds: settings.refreshSeconds,
     quotaAlerts: settings.quotaAlerts,
   };
@@ -65,6 +103,9 @@ export async function saveSettings(storage: SettingsStore, settings: Settings): 
     apiKey: settings.apiKey,
     language: settings.language,
     currency: settings.currency,
+    indicator: settings.indicator,
+    indicatorDirection: settings.indicatorDirection,
+    pacePrecision: settings.pacePrecision,
     refreshSeconds: settings.refreshSeconds,
     quotaAlerts: settings.quotaAlerts,
   });

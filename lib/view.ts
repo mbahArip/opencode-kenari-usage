@@ -427,8 +427,8 @@ export function paceDetail(
     projectedPct,
     ...(projectedRange ? { projectedRange } : {}),
     // Daily pace that lands exactly on budget vs. the pace the projection assumes.
-    safeDailyPct: Math.round(((1 - usedFrac) / (remainingMs / DAY_MS)) * 100),
-    currentDailyPct: Math.round(blendedFracRate * DAY_MS * 100),
+    safeDailyPct: Math.round(((1 - usedFrac) / (remainingMs / DAY_MS)) * 1_000_000) / 10_000,
+    currentDailyPct: Math.round(blendedFracRate * DAY_MS * 1_000_000) / 10_000,
   };
   const exhaustionMs = exhaustionAt(blendedFracRate);
   if (exhaustionMs === undefined) return projected;

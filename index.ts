@@ -108,7 +108,7 @@ export default Plugin.define({
           localTrigger = setTimeout(() => {
             localTrigger = undefined;
             poller?.triggerLocal();
-          }, 400);
+          }, 150);
         }
       } catch (err) {
         if (!controller.signal.aborted) {

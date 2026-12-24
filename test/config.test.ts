@@ -21,6 +21,28 @@ describe("settings", () => {
     expect(applySettingsPatch(base, { refreshSeconds: 47.6 }).refreshSeconds).toBe(48);
   });
 
+  test("updates the pill indicator style and direction", () => {
+    expect(applySettingsPatch({ ...DEFAULT_SETTINGS }, { indicator: "bar" }).indicator).toBe("bar");
+    expect(applySettingsPatch({ ...DEFAULT_SETTINGS }, {}).indicator).toBe("ring");
+    expect(
+      applySettingsPatch({ ...DEFAULT_SETTINGS }, { indicatorDirection: "used" })
+        .indicatorDirection,
+    ).toBe("used");
+    expect(applySettingsPatch({ ...DEFAULT_SETTINGS }, {}).indicatorDirection).toBe("remaining");
+    expect(applySettingsPatch({ ...DEFAULT_SETTINGS }, { pacePrecision: 1 }).pacePrecision).toBe(1);
+    expect(applySettingsPatch({ ...DEFAULT_SETTINGS }, {}).pacePrecision).toBe(2);
+  });
+
+  test("retired indicator values fall back without dropping the API key", () => {
+    const parsed = parseSettings({
+      apiKey: "kn-keep-me",
+      indicator: "gauge",
+    });
+    expect(parsed.apiKey).toBe("kn-keep-me");
+    expect(parsed.indicator).toBe("ring");
+    expect(parsed.indicatorDirection).toBe("remaining");
+  });
+
   test("public settings never expose the raw key", () => {
     const publicView = publicSettings({ ...DEFAULT_SETTINGS, apiKey: "kn-abcdefgh1234" });
     expect(publicView.hasApiKey).toBe(true);

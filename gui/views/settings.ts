@@ -1,6 +1,11 @@
 import ui from "@opencode/ui";
 import type { AppContext } from "../components/state";
-import type { CurrencyPreference } from "../components/types";
+import type {
+  CurrencyPreference,
+  IndicatorDirection,
+  IndicatorStyle,
+  PacePrecision,
+} from "../components/types";
 
 export const SETTINGS_PAGE_ID = "ockq";
 
@@ -14,6 +19,19 @@ function refreshOptions(current: number): Array<number> {
 
 function readCurrency(value: string | undefined): CurrencyPreference | undefined {
   return value === "system" || value === "USD" || value === "IDR" ? value : undefined;
+}
+
+function readIndicator(value: string | undefined): IndicatorStyle | undefined {
+  return value === "ring" || value === "bar" ? value : undefined;
+}
+
+function readIndicatorDirection(value: string | undefined): IndicatorDirection | undefined {
+  return value === "used" || value === "remaining" ? value : undefined;
+}
+
+function readPacePrecision(value: string | undefined): PacePrecision | undefined {
+  const parsed = Number(value);
+  return parsed === 1 || parsed === 2 ? parsed : undefined;
 }
 
 function controlRow(node: UiNode): UiNode {
@@ -137,6 +155,51 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
       ? `${t("settings.currency.desc")} ${t("settings.systemNote", { code: app.currencyCode() })}`
       : t("settings.currency.desc");
 
+  const indicatorSelect = ui.select({
+    key: "ockq:settings-indicator",
+    value: settings.indicator,
+    options: [
+      { value: "ring", label: t("settings.indicator.ring") },
+      { value: "bar", label: t("settings.indicator.bar") },
+    ],
+    label: t("settings.indicator.title"),
+    onChange: view.Handler(async (event) => {
+      const next = readIndicator(event.value);
+      if (!next || next === settings.indicator) return;
+      await app.saveSettings({ indicator: next }, "settings.saved");
+    }),
+  });
+
+  const indicatorDirectionSelect = ui.select({
+    value: settings.indicatorDirection,
+    options: [
+      { value: "remaining", label: t("settings.indicatorDirection.remaining") },
+      { value: "used", label: t("settings.indicatorDirection.used") },
+    ],
+    label: t("settings.indicatorDirection.title"),
+    w: 190,
+    onChange: view.Handler(async (event) => {
+      const next = readIndicatorDirection(event.value);
+      if (!next || next === settings.indicatorDirection) return;
+      await app.saveSettings({ indicatorDirection: next }, "settings.saved");
+    }),
+  });
+
+  const pacePrecisionSelect = ui.select({
+    value: String(settings.pacePrecision),
+    options: [
+      { value: "1", label: t("settings.pacePrecision.one") },
+      { value: "2", label: t("settings.pacePrecision.two") },
+    ],
+    label: t("settings.pacePrecision.title"),
+    w: 150,
+    onChange: view.Handler(async (event) => {
+      const next = readPacePrecision(event.value);
+      if (!next || next === settings.pacePrecision) return;
+      await app.saveSettings({ pacePrecision: next }, "settings.saved");
+    }),
+  });
+
   const refreshSelect = ui.select({
     value: String(settings.refreshSeconds),
     options: refreshOptions(settings.refreshSeconds).map((seconds) => ({
@@ -195,6 +258,30 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
         description: currencyDescription,
       },
       controlRow(currencySelect),
+    ),
+    ui.settingsRow(
+      {
+        id: "indicator",
+        title: t("settings.indicator.title"),
+        description: t("settings.indicator.desc"),
+      },
+      controlRow(indicatorSelect),
+    ),
+    ui.settingsRow(
+      {
+        id: "indicator-direction",
+        title: t("settings.indicatorDirection.title"),
+        description: t("settings.indicatorDirection.desc"),
+      },
+      controlRow(indicatorDirectionSelect),
+    ),
+    ui.settingsRow(
+      {
+        id: "pace-precision",
+        title: t("settings.pacePrecision.title"),
+        description: t("settings.pacePrecision.desc"),
+      },
+      controlRow(pacePrecisionSelect),
     ),
     ui.settingsRow(
       {

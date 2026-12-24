@@ -1,10 +1,71 @@
 import ui from "@opencode/ui";
 import { formatElapsed } from "./format";
 import type { AppContext } from "./state";
-import type { PaceDetail, SnapshotPayload } from "./types";
+import type { IndicatorDirection, IndicatorStyle, QuotaTone, SnapshotPayload } from "./types";
 
 export const KENARI_ICON = "ockq:kenari";
-export const QUOTA_RING_ICON = "ockq:quota-ring";
+export const SIZE = {
+  "2xs": 2,
+  xs: 4,
+  sm: 6,
+  default: 8,
+  lg: 12,
+  xl: 16,
+  "2xl": 20,
+  "3xl": 24,
+};
+export const TEXTSIZE = {
+  xs: 8,
+  sm: 10,
+  default: 12,
+  lg: 14,
+  xl: 16,
+  "2xl": 18,
+  "3xl": 20,
+  "4xl": 24,
+};
+
+export function Header(
+  app: AppContext,
+  extra?: (UiNode | string | number | null | undefined | false)[],
+) {
+  return ui.row({ align: "end", gap: SIZE.default }, [
+    kenariImage(TEXTSIZE["3xl"]),
+    ui.text(app.t("popover.title"), { size: TEXTSIZE.lg, weight: "semibold", grow: 1 }),
+    ...(extra ?? []),
+  ]);
+}
+
+/**
+ * Step-quantized usage icon: `ockq:<indicator>/<0..100>` (see scripts/gen-indicators.ts).
+ * `used` fills as usage grows; `remaining` starts full and drains as usage grows.
+ */
+export function quotaIndicatorIcon(
+  style: IndicatorStyle,
+  direction: IndicatorDirection,
+  usedPct: number,
+): IconName {
+  const usedStep = Math.min(100, Math.max(0, Math.ceil(usedPct / 5) * 5));
+  const step = direction === "remaining" ? 100 - usedStep : usedStep;
+  return `ockq:${style}/${step}`;
+}
+
+/** Progress-bar fraction for the indicator fill direction. */
+export function quotaFillFraction(direction: IndicatorDirection, usedFrac: number): number {
+  return direction === "remaining" ? 1 - usedFrac : usedFrac;
+}
+
+/** Whole-percent label matching the fill direction. */
+export function quotaFillPct(direction: IndicatorDirection, usedPct: number): number {
+  return direction === "remaining" ? 100 - usedPct : usedPct;
+}
+
+/** Semantic ring color for the quota usage tone. */
+export const QUOTA_TONE_COLOR: Record<QuotaTone, SemanticToken> = {
+  success: "status-success",
+  warning: "status-warning",
+  danger: "status-danger",
+};
 
 /** Bundled Kenari mark from gui/icons/kenari.svg (synced by `bun run icon:sync`). */
 export function kenariImage(size: number): UiNode {
@@ -27,97 +88,7 @@ export function resetLabel(app: AppContext, resetsAt: string | undefined): strin
 }
 
 export function resetNode(app: AppContext, resetsAt: string | undefined): UiNode {
-  return ui.text(resetLabel(app, resetsAt), { size: 11, color: "text-weaker" });
-}
-
-const PROJECTED_CAP_PCT = 200;
-
-function formatPctRange(low: number, high: number): string {
-  if (low >= PROJECTED_CAP_PCT) return `${PROJECTED_CAP_PCT}+`;
-  if (high > PROJECTED_CAP_PCT) return `${low}–${PROJECTED_CAP_PCT}+`;
-  return low === high ? String(low) : `${low}–${high}`;
-}
-
-export interface PaceSummary {
-  readonly text: string;
-  readonly color: SemanticToken;
-  readonly daily?: string;
-}
-
-export function paceDescription(
-  app: AppContext,
-  detail: PaceDetail,
-  resetsAt: string | undefined,
-): PaceSummary {
-  let base: string;
-  switch (detail.status) {
-    case "insufficient-data":
-      base = app.t("pace.insufficient");
-      break;
-    case "window-ended":
-      base = app.t("pace.windowEnded");
-      break;
-    case "limit-reached": {
-      const ms = resetsAt ? Date.parse(resetsAt) - app.now() : Number.NaN;
-      const when =
-        Number.isFinite(ms) && ms > 1000
-          ? formatElapsed(ms, app.language())
-          : app.t("duration.now");
-      base = app.t("pace.limitReached", { when });
-      break;
-    }
-    default: {
-      const fallback = detail.projectedPct ?? detail.usedPct;
-      const pct = formatPctRange(
-        detail.projectedRange?.lowPct ?? fallback,
-        detail.projectedRange?.highPct ?? fallback,
-      );
-      if (detail.status === "on-track") {
-        base = app.t("pace.onTrack", { pct });
-      } else if (detail.status === "tight") {
-        base = app.t("pace.tight", { pct });
-      } else {
-        const range = detail.runOutRange;
-        if (range) {
-          const earliest = range.earliestBeforeReset;
-          const latest = range.latestBeforeReset;
-          if (latest === undefined) base = app.t("pace.willExceedMaybe", { pct, earliest });
-          else if (latest !== earliest)
-            base = app.t("pace.willExceedRange", { pct, latest, earliest });
-          else
-            base = detail.runOutBeforeReset
-              ? app.t("pace.willExceed", { pct, when: detail.runOutBeforeReset })
-              : app.t("pace.willExceedUnknown", { pct });
-        } else {
-          base = detail.runOutBeforeReset
-            ? app.t("pace.willExceed", { pct, when: detail.runOutBeforeReset })
-            : app.t("pace.willExceedUnknown", { pct });
-        }
-      }
-    }
-  }
-  const text =
-    detail.stale && detail.status !== "window-ended"
-      ? app.t("pace.withStale", { text: base, stale: app.t("pace.stale") })
-      : base;
-  const color: SemanticToken =
-    detail.status === "on-track"
-      ? "status-success"
-      : detail.status === "tight"
-        ? "status-warning"
-        : detail.status === "will-exceed" || detail.status === "limit-reached"
-          ? "status-danger"
-          : "text-weaker";
-  const daily =
-    (detail.status === "tight" || detail.status === "will-exceed") &&
-    detail.safeDailyPct !== undefined &&
-    detail.currentDailyPct !== undefined
-      ? app.t("pace.daily", {
-          safe: String(detail.safeDailyPct),
-          current: String(detail.currentDailyPct),
-        })
-      : undefined;
-  return { text, color, ...(daily === undefined ? {} : { daily }) };
+  return ui.text(resetLabel(app, resetsAt), { size: TEXTSIZE.default, color: "text-weaker" });
 }
 
 const PROVIDER_PALETTE = [

@@ -4,6 +4,9 @@
 export type Language = "en" | "id";
 export type CurrencyPreference = "system" | "USD" | "IDR";
 export type CurrencyCode = "USD" | "IDR";
+export type IndicatorStyle = "ring" | "bar";
+export type IndicatorDirection = "used" | "remaining";
+export type PacePrecision = 1 | 2;
 export type UsageRange = "today" | "24h" | "7d" | "30d";
 export type QuotaTone = "success" | "warning" | "danger";
 export type PaceStatus =
@@ -19,6 +22,9 @@ export interface PublicSettings {
   readonly apiKeyPreview: string;
   readonly language: Language;
   readonly currency: CurrencyPreference;
+  readonly indicator: IndicatorStyle;
+  readonly indicatorDirection: IndicatorDirection;
+  readonly pacePrecision: PacePrecision;
   readonly refreshSeconds: number;
   readonly quotaAlerts: boolean;
 }
