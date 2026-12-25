@@ -14,9 +14,15 @@ import type {
 
 export type PanelRange = "today" | "7d" | "30d";
 export type PanelMetric = "requests" | "cost";
-export type CatalogSort = "rank" | "name" | "price" | "discount";
-export type CatalogFilter = "all" | "included" | "free" | "promo";
+export type CatalogColumn = "rank" | "model" | "input" | "output" | "context" | "promo";
+export type CatalogSortDir = "asc" | "desc";
+export interface CatalogSort {
+  readonly column: CatalogColumn;
+  readonly direction: CatalogSortDir;
+}
 export type PanelTab = "usage" | "models";
+export type CatalogView = "table" | "rows";
+export type MascotState = "idle" | "thinking" | "working" | "error" | "done" | "analyzing";
 
 export interface UiState {
   popoverRange: UsageRange;
@@ -24,8 +30,11 @@ export interface UiState {
   panelMetric: PanelMetric;
   panelTab: PanelTab;
   catalogSort: CatalogSort;
-  catalogFilter: CatalogFilter;
+  catalogView: CatalogView;
   expandedModels: boolean;
+  mascotState: MascotState;
+  mascotVariant: number;
+  mascotDoneAt: number;
 }
 
 export interface SettingsPatchInput {
@@ -37,11 +46,11 @@ export interface SettingsPatchInput {
   indicatorDirection?: IndicatorDirection;
   pacePrecision?: PacePrecision;
   refreshSeconds?: number;
-  quotaAlerts?: boolean;
 }
 
 export interface AppContext {
   readonly toast: ToastService;
+  readonly composer: ComposerService;
   readonly dialog: DialogService;
   readonly popover: PopoverService;
   readonly system: SystemService;
@@ -73,6 +82,7 @@ export interface AppContext {
   ) => Promise<PublicSettings | undefined>;
   readonly updateModels: () => Promise<void>;
   readonly isUpdatingModels: () => boolean;
+  readonly markNotificationsSeen: () => void;
 }
 
 export interface AppState {
@@ -99,6 +109,8 @@ function readSnapshotPayload(json: unknown): SnapshotPayload | undefined {
   if (!("errors" in value) || !Array.isArray(value.errors)) return undefined;
   if (!("usage" in value) || !("series" in value) || !("localUsage" in value)) return undefined;
   if (!("catalog" in value) || !Array.isArray(value.catalog)) return undefined;
+  if (!("notifications" in value) || typeof value.notifications !== "object") return undefined;
+  if (value.notifications === null) return undefined;
   return value as SnapshotPayload;
 }
 
@@ -123,7 +135,6 @@ function readSettingsPayload(json: unknown): PublicSettings | undefined {
     return undefined;
   }
   if (!("refreshSeconds" in value) || typeof value.refreshSeconds !== "number") return undefined;
-  if (!("quotaAlerts" in value) || typeof value.quotaAlerts !== "boolean") return undefined;
   return value as PublicSettings;
 }
 
@@ -133,20 +144,8 @@ function readModelCount(json: unknown): number | undefined {
   return typeof value.count === "number" ? value.count : undefined;
 }
 
-function readQuotaAlert(
-  payload: unknown,
-): { readonly window: "week" | "month"; readonly pct: number; readonly tone: string } | undefined {
-  if (typeof payload !== "object" || payload === null) return undefined;
-  if (!("window" in payload) || !("pct" in payload) || !("tone" in payload)) return undefined;
-  const kind = payload.window;
-  const pct = payload.pct;
-  const tone = payload.tone;
-  if (kind !== "week" && kind !== "month") return undefined;
-  if (typeof pct !== "number" || typeof tone !== "string") return undefined;
-  return { window: kind, pct, tone };
-}
-
 export function createState(ctx: WindowContext): AppState {
+  const Composer = ctx.GetService("Composer");
   const Server = ctx.GetService("Server");
   const Toast = ctx.GetService("Toast");
   const Dialog = ctx.GetService("Dialog");
@@ -174,10 +173,13 @@ export function createState(ctx: WindowContext): AppState {
     popoverRange: "24h",
     panelRange: "7d",
     panelMetric: "requests",
-    panelTab: "usage",
-    catalogSort: "rank",
-    catalogFilter: "all",
+    panelTab: "models",
+    catalogSort: { column: "rank", direction: "asc" },
+    catalogView: "table",
     expandedModels: false,
+    mascotState: "idle",
+    mascotVariant: 0,
+    mascotDoneAt: 0,
   };
 
   searchEditor.Changed.Connect(() => {
@@ -188,6 +190,9 @@ export function createState(ctx: WindowContext): AppState {
   });
   Sessions.RoutedChanged.Connect(() => {
     dataSignal.Fire();
+  });
+  Composer.PickerChanged.Connect(() => {
+    uiSignal.Fire();
   });
 
   function language(): Language {
@@ -305,6 +310,7 @@ export function createState(ctx: WindowContext): AppState {
     const confirmed = await Dialog.ConfirmAsync({
       title: t("catalog.confirmTitle"),
       body: t("catalog.confirmBody", { count }),
+
       confirmLabel: t("catalog.confirm"),
       cancelLabel: t("catalog.cancel"),
     });
@@ -327,26 +333,15 @@ export function createState(ctx: WindowContext): AppState {
     }
   }
 
-  function showAlert(payload: unknown): void {
-    const alert = readQuotaAlert(payload);
-    if (!alert) return;
-    const title = t(alert.window === "week" ? "toast.alert.week" : "toast.alert.month", {
-      pct: alert.pct,
-    });
-    const window = snapshot?.plan?.windows[alert.window];
-    const description = window
-      ? t("toast.alert.body", {
-          used: Math.round(window.usedFrac * 100),
-          left: money(window.remainingRp),
-        })
-      : undefined;
-    Toast.Show({
-      title,
-      ...(description === undefined ? {} : { description }),
-      variant: alert.tone === "danger" ? "error" : "default",
-      icon: "window-analytics",
-      duration: 6,
-    });
+  function markNotificationsSeen(): void {
+    void (async () => {
+      try {
+        await Server.RpcAsync("ockq", "markNotificationsSeen", {});
+      } catch (err) {
+        console.warn("[ockq] markNotificationsSeen failed", err);
+      }
+      await refreshSnapshot();
+    })();
   }
 
   // Initial load, then follow the server's push events and reconnect signal.
@@ -356,7 +351,6 @@ export function createState(ctx: WindowContext): AppState {
   });
   Server.OnEvent("rpc.ockq.", { allServers: true }).Connect((event) => {
     if (event.type === "rpc.ockq.dataChanged") void refreshSnapshot();
-    else if (event.type === "rpc.ockq.quotaAlert") showAlert(event.data);
   });
 
   // Countdown ticker: the host's cooperative clock, not wall-clock timers.
@@ -375,6 +369,7 @@ export function createState(ctx: WindowContext): AppState {
 
   return {
     context: {
+      composer: Composer,
       toast: Toast,
       dialog: Dialog,
       popover: Popover,
@@ -406,6 +401,7 @@ export function createState(ctx: WindowContext): AppState {
       saveSettings,
       updateModels,
       isUpdatingModels: () => updatingModels,
+      markNotificationsSeen,
     },
   };
 }

@@ -1,37 +1,27 @@
 import ui from "@opencode/ui";
+import { controlBox, readOption, SIZE, TEXTSIZE } from "../components/components";
 import type { AppContext } from "../components/state";
 import type {
   CurrencyPreference,
   IndicatorDirection,
   IndicatorStyle,
+  Language,
   PacePrecision,
 } from "../components/types";
 
 export const SETTINGS_PAGE_ID = "ockq";
 
 const REFRESH_OPTIONS = [15, 30, 45, 60, 90, 120, 300] as const;
+const LANGUAGES: ReadonlyArray<Language> = ["en", "id"];
+const CURRENCIES: ReadonlyArray<CurrencyPreference> = ["system", "USD", "IDR"];
+const INDICATORS: ReadonlyArray<IndicatorStyle> = ["ring", "bar"];
+const INDICATOR_DIRECTIONS: ReadonlyArray<IndicatorDirection> = ["used", "remaining"];
+const PACE_PRECISIONS: ReadonlyArray<PacePrecision> = [1, 2];
 
 function refreshOptions(current: number): Array<number> {
   const list: Array<number> = [...REFRESH_OPTIONS];
   if (!list.includes(current)) list.push(current);
   return list.sort((a, b) => a - b);
-}
-
-function readCurrency(value: string | undefined): CurrencyPreference | undefined {
-  return value === "system" || value === "USD" || value === "IDR" ? value : undefined;
-}
-
-function readIndicator(value: string | undefined): IndicatorStyle | undefined {
-  return value === "ring" || value === "bar" ? value : undefined;
-}
-
-function readIndicatorDirection(value: string | undefined): IndicatorDirection | undefined {
-  return value === "used" || value === "remaining" ? value : undefined;
-}
-
-function readPacePrecision(value: string | undefined): PacePrecision | undefined {
-  const parsed = Number(value);
-  return parsed === 1 || parsed === 2 ? parsed : undefined;
 }
 
 function controlRow(node: UiNode): UiNode {
@@ -44,10 +34,11 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
   if (!snapshot) {
     const error = app.loadError();
     if (error) {
-      return ui.row({ align: "center", gap: 8, pad: 16 }, [
-        ui.icon("circle-exclamation", { size: 16, tone: "warning" }),
-        ui.text(error, { size: 12, color: "text-weak", grow: 1 }),
+      return ui.row({ align: "center", gap: SIZE.default, pad: SIZE.xl }, [
+        ui.icon("circle-exclamation", { size: TEXTSIZE.xl, tone: "warning" }),
+        ui.text(error, { size: TEXTSIZE.default, color: "text-weak", grow: 1 }),
         ui.button({
+          key: "ockq:settings-retry",
           text: t("error.retry"),
           variant: "neutral",
           size: "small",
@@ -55,9 +46,9 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
         }),
       ]);
     }
-    return ui.row({ align: "center", gap: 8, pad: 16 }, [
+    return ui.row({ align: "center", gap: SIZE.default, pad: SIZE.xl }, [
       ui.loader(),
-      ui.text(t("loading"), { size: 12, color: "text-weak" }),
+      ui.text(t("loading"), { size: TEXTSIZE.default, color: "text-weak" }),
     ]);
   }
   const settings = snapshot.settings;
@@ -80,8 +71,9 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
     if (confirmed) await app.saveSettings({ clearApiKey: true }, "toast.apiKeyCleared");
   });
 
-  const apiKeyControl = ui.col({ gap: 6, w: 260, align: "end" }, [
+  const apiKeyControl = ui.col({ gap: SIZE.sm, w: 260, align: "end" }, [
     ui.field({
+      key: "ockq:settings-api-key",
       editor: app.apiKeyEditor,
       placeholder: t("settings.apiKey.placeholder"),
       secure: true,
@@ -89,18 +81,19 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
       label: t("settings.apiKey.title"),
       onSubmit: saveKey,
     }),
-    ui.row({ align: "center", gap: 6, w: "full", wrap: true }, [
+    ui.row({ align: "center", gap: SIZE.sm, w: "full", wrap: true }, [
       ui.text(
         settings.hasApiKey
           ? t("settings.apiKey.set", { preview: settings.apiKeyPreview })
           : t("settings.apiKey.missing"),
         {
-          size: 11,
+          size: TEXTSIZE.sm,
           grow: 1,
           color: settings.hasApiKey ? "text-weaker" : "status-warning",
         },
       ),
       ui.button({
+        key: "ockq:settings-api-key-save",
         text: t("settings.apiKey.save"),
         variant: "primary",
         size: "small",
@@ -109,6 +102,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
       ...(settings.hasApiKey
         ? [
             ui.button({
+              key: "ockq:settings-api-key-clear",
               text: t("settings.apiKey.clear"),
               variant: "danger",
               size: "small",
@@ -120,6 +114,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
   ]);
 
   const languageSelect = ui.select({
+    key: "ockq:settings-language",
     value: settings.language,
     options: [
       { value: "en", label: "English" },
@@ -128,13 +123,14 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
     label: t("settings.language.title"),
     w: 180,
     onChange: view.Handler(async (event) => {
-      const next = event.value === "en" || event.value === "id" ? event.value : undefined;
+      const next = readOption(event.value, LANGUAGES);
       if (!next || next === settings.language) return;
       await app.saveSettings({ language: next }, "settings.saved");
     }),
   });
 
   const currencySelect = ui.select({
+    key: "ockq:settings-currency",
     value: settings.currency,
     options: [
       { value: "system", label: t("settings.currency.system") },
@@ -144,7 +140,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
     label: t("settings.currency.title"),
     w: 150,
     onChange: view.Handler(async (event) => {
-      const next = readCurrency(event.value);
+      const next = readOption(event.value, CURRENCIES);
       if (!next || next === settings.currency) return;
       await app.saveSettings({ currency: next }, "settings.saved");
     }),
@@ -164,13 +160,14 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
     ],
     label: t("settings.indicator.title"),
     onChange: view.Handler(async (event) => {
-      const next = readIndicator(event.value);
+      const next = readOption(event.value, INDICATORS);
       if (!next || next === settings.indicator) return;
       await app.saveSettings({ indicator: next }, "settings.saved");
     }),
   });
 
   const indicatorDirectionSelect = ui.select({
+    key: "ockq:settings-indicator-direction",
     value: settings.indicatorDirection,
     options: [
       { value: "remaining", label: t("settings.indicatorDirection.remaining") },
@@ -179,13 +176,14 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
     label: t("settings.indicatorDirection.title"),
     w: 190,
     onChange: view.Handler(async (event) => {
-      const next = readIndicatorDirection(event.value);
+      const next = readOption(event.value, INDICATOR_DIRECTIONS);
       if (!next || next === settings.indicatorDirection) return;
       await app.saveSettings({ indicatorDirection: next }, "settings.saved");
     }),
   });
 
   const pacePrecisionSelect = ui.select({
+    key: "ockq:settings-pace-precision",
     value: String(settings.pacePrecision),
     options: [
       { value: "1", label: t("settings.pacePrecision.one") },
@@ -194,13 +192,15 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
     label: t("settings.pacePrecision.title"),
     w: 150,
     onChange: view.Handler(async (event) => {
-      const next = readPacePrecision(event.value);
+      const parsed = Number(event.value);
+      const next = PACE_PRECISIONS.find((value) => value === parsed);
       if (!next || next === settings.pacePrecision) return;
       await app.saveSettings({ pacePrecision: next }, "settings.saved");
     }),
   });
 
   const refreshSelect = ui.select({
+    key: "ockq:settings-refresh",
     value: String(settings.refreshSeconds),
     options: refreshOptions(settings.refreshSeconds).map((seconds) => ({
       value: String(seconds),
@@ -215,15 +215,8 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
     }),
   });
 
-  const alertsSwitch = ui.switch({
-    checked: settings.quotaAlerts,
-    label: t("settings.alerts.title"),
-    onChange: view.Handler(async (event) => {
-      await app.saveSettings({ quotaAlerts: event.checked === true }, "settings.saved");
-    }),
-  });
-
   const syncButton = ui.button({
+    key: "ockq:settings-sync",
     text: app.isUpdatingModels() ? t("catalog.syncBusy") : t("settings.sync.title"),
     icon: "refresh",
     variant: "neutral",
@@ -249,7 +242,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
         title: t("settings.language.title"),
         description: t("settings.language.desc"),
       },
-      controlRow(languageSelect),
+      controlRow(controlBox([languageSelect])),
     ),
     ui.settingsRow(
       {
@@ -257,7 +250,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
         title: t("settings.currency.title"),
         description: currencyDescription,
       },
-      controlRow(currencySelect),
+      controlRow(controlBox([currencySelect])),
     ),
     ui.settingsRow(
       {
@@ -265,7 +258,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
         title: t("settings.indicator.title"),
         description: t("settings.indicator.desc"),
       },
-      controlRow(indicatorSelect),
+      controlRow(controlBox([indicatorSelect])),
     ),
     ui.settingsRow(
       {
@@ -273,7 +266,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
         title: t("settings.indicatorDirection.title"),
         description: t("settings.indicatorDirection.desc"),
       },
-      controlRow(indicatorDirectionSelect),
+      controlRow(controlBox([indicatorDirectionSelect])),
     ),
     ui.settingsRow(
       {
@@ -281,7 +274,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
         title: t("settings.pacePrecision.title"),
         description: t("settings.pacePrecision.desc"),
       },
-      controlRow(pacePrecisionSelect),
+      controlRow(controlBox([pacePrecisionSelect])),
     ),
     ui.settingsRow(
       {
@@ -289,11 +282,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
         title: t("settings.refresh.title"),
         description: t("settings.refresh.desc"),
       },
-      controlRow(refreshSelect),
-    ),
-    ui.settingsRow(
-      { id: "alerts", title: t("settings.alerts.title"), description: t("settings.alerts.desc") },
-      controlRow(alertsSwitch),
+      controlRow(controlBox([refreshSelect])),
     ),
     ui.settingsRow(
       { id: "models", title: t("settings.sync.title"), description: t("settings.sync.desc") },
@@ -301,5 +290,5 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
     ),
   ];
 
-  return ui.col({ gap: 12, w: "full", maxW: 820 }, [ui.settingsList({ w: "full" }, rows)]);
+  return ui.col({ gap: SIZE.lg, w: "full", maxW: 820 }, [ui.settingsList({ w: "full" }, rows)]);
 }

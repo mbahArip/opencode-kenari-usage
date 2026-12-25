@@ -6,13 +6,16 @@ import type {
   KenariBalance,
   KenariCoupon,
   KenariPlan,
+  NoticeState,
   PublicSettings,
   QuotaWindow,
   UsageBlock,
   UsagePoint,
   UsageRange,
+  WeeklyResetStatus,
 } from "../types/index.js";
 import { publicSettings } from "./config.js";
+import { EMPTY_NOTICES } from "./notifications.js";
 import type { UsageSummary } from "./usage.js";
 import {
   baselineFromSeries,
@@ -36,6 +39,7 @@ export interface KenariData {
   readonly catalog?: CatalogData;
   readonly localUsage: UsageSummary;
   readonly errors: ReadonlyArray<string>;
+  readonly notices?: NoticeState;
   readonly fetchedAt: number;
   readonly ready: boolean;
 }
@@ -54,6 +58,7 @@ export interface PlanPayload {
     readonly week?: WindowPayload;
     readonly month?: WindowPayload;
   };
+  readonly weeklyReset?: WeeklyResetStatus;
 }
 
 export interface SnapshotPayload {
@@ -68,6 +73,7 @@ export interface SnapshotPayload {
   readonly series: Partial<Record<UsageRange, ReadonlyArray<UsagePoint>>>;
   readonly localUsage: UsageSummary;
   readonly catalog: ReadonlyArray<CatalogModel>;
+  readonly notifications: NoticeState;
   readonly catalogMeta?: {
     readonly usdIdrRate: number;
     readonly freeTier?: CatalogFreeTier;
@@ -133,6 +139,7 @@ export function buildSnapshot(
               }
             : {}),
         },
+        ...(data.plan.weeklyReset ? { weeklyReset: data.plan.weeklyReset } : {}),
       }
     : undefined;
   const catalog = data.catalog;
@@ -148,6 +155,7 @@ export function buildSnapshot(
     series: data.series,
     localUsage: data.localUsage,
     catalog: catalog?.models ?? [],
+    notifications: data.notices ?? EMPTY_NOTICES,
     ...(catalog && catalog.usdIdrRate > 0
       ? {
           catalogMeta: {

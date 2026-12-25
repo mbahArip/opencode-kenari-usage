@@ -1,14 +1,23 @@
 import { Plugin } from "@opencode/plugin";
 import { Schema } from "effect";
+import { loadCatalogCache, saveCatalogCache } from "./lib/catalog-cache.js";
 import { applySettingsPatch, loadSettings, publicSettings, saveSettings } from "./lib/config.js";
 import { fetchCatalog } from "./lib/kenari.js";
 import { buildProvider } from "./lib/models.js";
+import {
+  loadNotices,
+  markNoticesSeen,
+  reconcileNotices,
+  recordNotice,
+  saveNotices,
+} from "./lib/notifications.js";
 import { buildSnapshot, type KenariData } from "./lib/payload.js";
 import { createPoller, type Poller } from "./lib/poller.js";
 import { listAllSessions, summarize } from "./lib/usage.js";
 import { Ockq } from "./rpc.js";
 import type { Settings } from "./types/config.js";
 import { SettingsPatch } from "./types/config.js";
+import type { NoticeState } from "./types/index.js";
 
 const EMPTY_DATA: KenariData = {
   usage: {},
@@ -29,13 +38,21 @@ export default Plugin.define({
   id: "ockq",
   async setup(ctx) {
     let settings: Settings = await loadSettings(ctx.storage);
+    let notices: NoticeState = await loadNotices(ctx.storage);
+    const catalogCache = await loadCatalogCache(ctx.storage);
     let poller: Poller | undefined;
     let modelSyncTransform: { dispose(): Promise<void> } | undefined;
+
+    async function persistNotices(next: NoticeState): Promise<void> {
+      notices = next;
+      await saveNotices(ctx.storage, next);
+      await registration.events.emit("dataChanged", { at: Date.now() });
+    }
 
     const registration = await ctx.rpc.register(Ockq, {
       snapshot: async () => {
         const data = poller ? poller.getData() : EMPTY_DATA;
-        return strip(buildSnapshot(settings, data));
+        return strip(buildSnapshot(settings, { ...data, notices }));
       },
       getSettings: async () => publicSettings(settings),
       saveSettings: async (input) => {
@@ -52,24 +69,37 @@ export default Plugin.define({
         return { ok: true };
       },
       updateModels: async () => {
-        const catalog = poller?.getData().catalog ?? (await fetchCatalog());
-        const { info, models } = buildProvider(catalog, settings.apiKey);
-        await modelSyncTransform?.dispose();
-        modelSyncTransform = await ctx.provider.transform((editor) => {
-          if (editor.get(info.id)) {
-            editor.update(info.id, (provider) => {
-              provider.name = info.name;
-              provider.activation = info.activation;
-              provider.package = info.package;
-              provider.settings = info.settings;
-            });
-            editor.models.set(info.id, models);
-          } else {
-            editor.add({ info, models });
-          }
-        });
-        await ctx.provider.reload();
-        return { count: models.length };
+        try {
+          const catalog = poller?.getData().catalog ?? (await fetchCatalog());
+          const { info, models } = buildProvider(catalog, settings.apiKey);
+          await modelSyncTransform?.dispose();
+          modelSyncTransform = await ctx.provider.transform((editor) => {
+            if (editor.get(info.id)) {
+              editor.update(info.id, (provider) => {
+                provider.name = info.name;
+                provider.activation = info.activation;
+                provider.package = info.package;
+                provider.settings = info.settings;
+              });
+              editor.models.set(info.id, models);
+            } else {
+              editor.add({ info, models });
+            }
+          });
+          await ctx.provider.reload();
+          return { count: models.length };
+        } catch (err) {
+          const detail = err instanceof Error ? err.message : String(err);
+          await persistNotices(
+            recordNotice(notices, "updateModels", `Could not update models: ${detail}`, Date.now()),
+          );
+          throw err;
+        }
+      },
+      markNotificationsSeen: async () => {
+        const next = markNoticesSeen(notices, Date.now());
+        if (next !== notices) await persistNotices(next);
+        return { ok: true };
       },
     });
 
@@ -81,16 +111,18 @@ export default Plugin.define({
           console.warn("[ockq] dataChanged emit failed", err);
         });
       },
-      onAlert: (alert) => {
-        void registration.events
-          .emit("quotaAlert", {
-            window: alert.window,
-            pct: alert.pct,
-            tone: alert.tone,
-          })
-          .catch((err) => {
-            console.warn("[ockq] quotaAlert emit failed", err);
-          });
+      onErrors: (errors) => {
+        const next = reconcileNotices(notices, errors, Date.now());
+        if (next === notices) return;
+        void persistNotices(next).catch((err) => {
+          console.warn("[ockq] notice persist failed", err);
+        });
+      },
+      initialCatalog: catalogCache?.data,
+      onCatalog: (catalog, at) => {
+        void saveCatalogCache(ctx.storage, { fetchedAt: at, data: catalog }).catch((err) => {
+          console.warn("[ockq] catalog cache persist failed", err);
+        });
       },
       listSessions: () => listAllSessions(ctx.session),
     });

@@ -10,11 +10,15 @@ import type {
   KenariPlan,
   KenariView,
   QuotaWindow,
+  ReasoningOption,
   UsageBlock,
   UsageModel,
   UsagePoint,
   UsageRange,
+  WeeklyResetReason,
+  WeeklyResetStatus,
 } from "../types/snapshot.js";
+import { REASONING_OPTIONS } from "../types/snapshot.js";
 import { fetchWithAuth } from "./auth.js";
 import { getPath, toNumber, toStringValue } from "./path.js";
 import { type RequestPriority, scheduleRequest } from "./ratelimit.js";
@@ -122,10 +126,32 @@ function readWindow(entry: unknown): QuotaWindow | undefined {
   };
 }
 
+const WEEKLY_RESET_REASONS: ReadonlyArray<WeeklyResetReason> = [
+  "used",
+  "week_unused",
+  "month_exhausted",
+  "not_eligible",
+];
+
+function readWeeklyReset(entry: unknown): WeeklyResetStatus | undefined {
+  if (entry === null || entry === undefined || typeof entry !== "object") return undefined;
+  const available = getPath(entry, "available");
+  if (typeof available !== "boolean") return undefined;
+  const reason = toStringValue(getPath(entry, "reason"));
+  return {
+    available,
+    refillRp: toNumber(getPath(entry, "refill_rp")) ?? 0,
+    ...(reason === undefined || (WEEKLY_RESET_REASONS as ReadonlyArray<string>).includes(reason)
+      ? { reason: reason as WeeklyResetReason | undefined }
+      : {}),
+  };
+}
+
 function readPlan(body: unknown): KenariPlan | undefined {
   const raw = getPath(body, "plan");
   if (raw === null || typeof raw !== "object") return undefined;
   const month = readWindow(getPath(body, "plan.windows.month"));
+  const weeklyReset = readWeeklyReset(getPath(body, "plan.weekly_reset"));
   return {
     name: toStringValue(getPath(body, "plan.name")),
     endsAt: toStringValue(getPath(body, "coupon.expires_at")) ?? month?.resetsAt,
@@ -134,6 +160,7 @@ function readPlan(body: unknown): KenariPlan | undefined {
       week: readWindow(getPath(body, "plan.windows.week")),
       month,
     },
+    ...(weeklyReset ? { weeklyReset } : {}),
   };
 }
 
@@ -491,6 +518,10 @@ function readFreeTier(body: unknown): CatalogFreeTier | undefined {
   return { rpm, daily };
 }
 
+function isReasoningOption(value: unknown): value is ReasoningOption {
+  return typeof value === "string" && REASONING_OPTIONS.some((option) => option === value);
+}
+
 /**
  * Combines the live model list (`/v1/models`) with the public pricing feed
  * (`/api/public/pricing`), which also carries `usd_idr_rate` and promo data.
@@ -532,6 +563,11 @@ export function parseCatalog(modelsBody: unknown, pricingBody: unknown): Catalog
       const outputModalities = getPath(modalities, "output");
       const contextLength = toNumber(getPath(row, "context_length"));
       const maxOutputTokens = toNumber(getPath(row, "max_output_tokens"));
+      const reasoning = getPath(row, "reasoning") === true;
+      const rawReasoningOptions = getPath(row, "reasoning_options");
+      const reasoningOptions = Array.isArray(rawReasoningOptions)
+        ? rawReasoningOptions.filter(isReasoningOption)
+        : [];
       const marketInput = microToRp(firstNumber(pricingRow, ["market_in_micro_idr_per_1m"]));
       const marketOutput = microToRp(firstNumber(pricingRow, ["market_out_micro_idr_per_1m"]));
       const sunsetAt =
@@ -555,7 +591,8 @@ export function parseCatalog(modelsBody: unknown, pricingBody: unknown): Catalog
         outputModalities: Array.isArray(outputModalities)
           ? outputModalities.filter((m): m is string => typeof m === "string")
           : [],
-        reasoning: getPath(row, "reasoning") === true,
+        reasoning,
+        reasoningOptions,
         toolCall: getPath(row, "tool_call") === true,
         pricing: current,
         ...(discount.original ? { originalPricing: discount.original } : {}),

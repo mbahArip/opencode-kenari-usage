@@ -71,6 +71,21 @@ describe("buildSnapshot", () => {
     expect(empty.catalog).toEqual([]);
   });
 
+  test("passes weekly reset status through to the snapshot", () => {
+    const snapshot = buildSnapshot(
+      DEFAULT_SETTINGS,
+      baseData({
+        plan: {
+          windows: {},
+          weeklyReset: { available: true, refillRp: 12_000 },
+        },
+      }),
+      NOW,
+    );
+    expect(snapshot.plan?.weeklyReset?.available).toBe(true);
+    expect(snapshot.plan?.weeklyReset?.refillRp).toBe(12_000);
+  });
+
   test("forwards catalog meta and local usage", () => {
     const snapshot = buildSnapshot(
       { ...DEFAULT_SETTINGS, currency: "USD" },
@@ -83,5 +98,6 @@ describe("buildSnapshot", () => {
     expect(snapshot.catalogMeta?.freeTier).toEqual({ rpm: 5, daily: 50 });
     expect(snapshot.settings.currency).toBe("USD");
     expect(snapshot.localUsage.today.tokens).toBe(0);
+    expect(snapshot.notifications).toEqual({ active: [], history: [], lastSeenAt: 0 });
   });
 });

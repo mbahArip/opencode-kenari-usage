@@ -42,6 +42,13 @@ const KenariPlanSchema = Schema.Struct({
     week: Schema.optional(QuotaWindowSchema),
     month: Schema.optional(QuotaWindowSchema),
   }),
+  weeklyReset: Schema.optional(
+    Schema.Struct({
+      available: Schema.Boolean,
+      refillRp: Schema.Number,
+      reason: Schema.optional(Schema.String),
+    }),
+  ),
 });
 
 const KenariCouponSchema = Schema.Struct({
@@ -168,6 +175,17 @@ const usageBlockDoc = {
   additionalProperties: false,
 } as const;
 
+const weeklyResetDoc = {
+  type: "object",
+  properties: {
+    available: { type: "boolean" },
+    refillRp: num,
+    reason: str,
+  },
+  required: ["available", "refillRp"],
+  additionalProperties: false,
+} as const;
+
 const kenariPlanDoc = {
   type: "object",
   properties: {
@@ -179,6 +197,7 @@ const kenariPlanDoc = {
       properties: { week: quotaWindowDoc, month: quotaWindowDoc },
       additionalProperties: false,
     },
+    weeklyReset: weeklyResetDoc,
   },
   required: ["windows"],
   additionalProperties: false,
@@ -332,7 +351,6 @@ const settingsOutput = {
     indicatorDirection: { type: "string", enum: ["used", "remaining"] },
     pacePrecision: { type: "number", enum: [1, 2] },
     refreshSeconds: num,
-    quotaAlerts: bool,
   },
   required: [
     "hasApiKey",
@@ -343,7 +361,6 @@ const settingsOutput = {
     "indicatorDirection",
     "pacePrecision",
     "refreshSeconds",
-    "quotaAlerts",
   ],
   additionalProperties: false,
 } as const;
@@ -367,6 +384,7 @@ export const Ockq = Rpc.define({
           series: obj,
           localUsage: obj,
           catalog: { type: "array", items: obj },
+          notifications: obj,
           catalogMeta: obj,
         },
         required: [
@@ -378,6 +396,7 @@ export const Ockq = Rpc.define({
           "series",
           "localUsage",
           "catalog",
+          "notifications",
         ],
         additionalProperties: false,
       },
@@ -398,7 +417,6 @@ export const Ockq = Rpc.define({
           indicatorDirection: { type: "string", enum: ["used", "remaining"] },
           pacePrecision: { type: "number", enum: [1, 2] },
           refreshSeconds: num,
-          quotaAlerts: bool,
         },
         additionalProperties: false,
       },
@@ -422,6 +440,15 @@ export const Ockq = Rpc.define({
         additionalProperties: false,
       },
     },
+    markNotificationsSeen: {
+      input: emptyInput,
+      output: {
+        type: "object",
+        properties: { ok: bool },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+    },
   },
   events: {
     dataChanged: {
@@ -429,18 +456,6 @@ export const Ockq = Rpc.define({
         type: "object",
         properties: { at: num },
         required: ["at"],
-        additionalProperties: false,
-      },
-    },
-    quotaAlert: {
-      schema: {
-        type: "object",
-        properties: {
-          window: { type: "string", enum: ["week", "month"] },
-          pct: num,
-          tone: { type: "string", enum: ["success", "warning", "danger"] },
-        },
-        required: ["window", "pct", "tone"],
         additionalProperties: false,
       },
     },

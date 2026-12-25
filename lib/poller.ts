@@ -1,5 +1,5 @@
 import type { Settings } from "../types/config.js";
-import type { KenariPlan, QuotaWindow } from "../types/index.js";
+import type { CatalogData } from "../types/snapshot.js";
 import {
   fetchBalanceView,
   fetchCatalog,
@@ -9,9 +9,9 @@ import {
   fetchUsageView,
   KenariError,
 } from "./kenari.js";
+import type { ErrorEntry } from "./notifications.js";
 import type { KenariData } from "./payload.js";
 import { type SessionLike, summarize } from "./usage.js";
-import { type QuotaTone, quotaTone } from "./view.js";
 
 const TICK_MS = 5_000;
 const CHANGE_DEBOUNCE_MS = 200;
@@ -19,23 +19,18 @@ const MANUAL_REFRESH_MIN_MS = 3_000;
 const LOCAL_TTL_MS = 30_000;
 const LOG_TTL_MS = 60_000;
 const DAILY_TTL_MS = 600_000;
-const CATALOG_TTL_MS = 600_000;
+const CATALOG_TTL_MS = 900_000;
 const BACKOFF_BASE_MS = 5_000;
 const BACKOFF_CAP_MS = 300_000;
 const USAGE_RANGES = ["today", "24h", "7d", "30d"] as const;
-const ALERT_THRESHOLDS = [80, 90, 100] as const;
-
-export interface QuotaAlert {
-  readonly window: "week" | "month";
-  readonly pct: number;
-  readonly tone: QuotaTone;
-}
 
 export interface PollerDeps {
   readonly getSettings: () => Settings;
   readonly onChanged: () => void;
-  readonly onAlert: (alert: QuotaAlert) => void;
+  readonly onErrors?: (errors: ReadonlyArray<ErrorEntry>) => void;
   readonly listSessions: () => Promise<Array<SessionLike>>;
+  readonly initialCatalog?: CatalogData;
+  readonly onCatalog?: (catalog: CatalogData, at: number) => void;
   readonly now?: () => number;
   readonly jitter?: () => number;
 }
@@ -67,13 +62,13 @@ const RESOURCE_NAMES: ReadonlyArray<ResourceName> = [
 ];
 
 const LABELS: Record<ResourceName, string> = {
-  quota: "quota",
-  balance: "balance",
-  usage: "usage",
-  log: "usage log",
-  daily: "usage daily",
-  catalog: "catalog",
-  local: "local",
+  quota: "Quota",
+  balance: "Balance",
+  usage: "Usage",
+  log: "Usage log",
+  daily: "Usage daily",
+  catalog: "Catalog",
+  local: "Local",
 };
 
 const REQUIRES_KEY: Record<ResourceName, boolean> = {
@@ -102,7 +97,6 @@ export function createPoller(deps: PollerDeps): Poller {
 
   const errors = new Map<string, string>();
   const controllers = new Set<AbortController>();
-  const lastAlerted: Record<"week" | "month", number> = { week: 0, month: 0 };
   let data: KenariData = {
     usage: {},
     series: {},
@@ -110,6 +104,7 @@ export function createPoller(deps: PollerDeps): Poller {
     errors: [],
     fetchedAt: 0,
     ready: false,
+    ...(deps.initialCatalog ? { catalog: deps.initialCatalog } : {}),
   };
   let stopped = false;
   let changedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -124,13 +119,23 @@ export function createPoller(deps: PollerDeps): Poller {
     }, CHANGE_DEBOUNCE_MS);
   }
 
+  function notifyErrors(): void {
+    if (!deps.onErrors) return;
+    const visible = new Map(errors);
+    // The missing-key error stays an inline popover state, not a notice.
+    visible.delete("auth");
+    deps.onErrors([...visible.entries()]);
+  }
+
   function setError(key: string, message: string): void {
     if (errors.get(key) === message) return;
     errors.set(key, message);
+    notifyErrors();
   }
 
   function clearError(key: string): void {
     if (!errors.delete(key)) return;
+    notifyErrors();
   }
 
   function ttlFor(name: ResourceName, settings: Settings): number {
@@ -153,30 +158,9 @@ export function createPoller(deps: PollerDeps): Poller {
     }
   }
 
-  function checkAlerts(plan: KenariPlan | undefined, settings: Settings): void {
-    for (const which of ["week", "month"] as const) {
-      const window: QuotaWindow | undefined = plan?.windows[which];
-      if (!window) {
-        lastAlerted[which] = 0;
-        continue;
-      }
-      const pct = Math.round(window.usedFrac * 100);
-      const level = ALERT_THRESHOLDS.filter((threshold) => pct >= threshold).at(-1) ?? 0;
-      if (level === 0) {
-        lastAlerted[which] = 0;
-        continue;
-      }
-      if (level <= lastAlerted[which]) continue;
-      lastAlerted[which] = level;
-      if (!settings.quotaAlerts) continue;
-      deps.onAlert({ window: which, pct, tone: quotaTone(window.usedFrac) ?? "warning" });
-    }
-  }
-
-  async function refreshQuota(key: string, signal: AbortSignal, settings: Settings): Promise<void> {
+  async function refreshQuota(key: string, signal: AbortSignal): Promise<void> {
     const { plan, coupon } = await fetchQuotaView(key, signal);
     data = { ...data, plan, coupon, fetchedAt: now() };
-    checkAlerts(plan, settings);
     clearError("quota");
   }
 
@@ -188,6 +172,7 @@ export function createPoller(deps: PollerDeps): Poller {
 
   async function refreshUsage(key: string, signal: AbortSignal): Promise<void> {
     let retryAfterMs: number | undefined;
+    let rateLimited = false;
     await Promise.all(
       USAGE_RANGES.map(async (range) => {
         const errorKey = `usage ${range}`;
@@ -196,14 +181,22 @@ export function createPoller(deps: PollerDeps): Poller {
           if (block) data = { ...data, usage: { ...data.usage, [range]: block }, fetchedAt: now() };
           clearError(errorKey);
         } catch (err) {
-          setError(errorKey, `${errorKey}: ${err instanceof Error ? err.message : String(err)}`);
-          if (err instanceof KenariError && err.retryAfterMs !== undefined) {
-            retryAfterMs = Math.max(retryAfterMs ?? 0, err.retryAfterMs);
+          if (
+            err instanceof KenariError &&
+            (err.status === 429 || err.retryAfterMs !== undefined)
+          ) {
+            rateLimited = true;
+            clearError(errorKey);
+            if (err.retryAfterMs !== undefined) {
+              retryAfterMs = Math.max(retryAfterMs ?? 0, err.retryAfterMs);
+            }
+          } else {
+            setError(errorKey, `${errorKey}: ${err instanceof Error ? err.message : String(err)}`);
           }
         }
       }),
     );
-    if (retryAfterMs !== undefined) {
+    if (rateLimited) {
       throw new KenariError("rate limited", 429, retryAfterMs);
     }
   }
@@ -231,6 +224,7 @@ export function createPoller(deps: PollerDeps): Poller {
     const catalog = await fetchCatalog(signal);
     data = { ...data, catalog, fetchedAt: now() };
     clearError("catalog");
+    deps.onCatalog?.(catalog, now());
   }
 
   async function refreshLocal(signal: AbortSignal): Promise<void> {
@@ -254,7 +248,7 @@ export function createPoller(deps: PollerDeps): Poller {
     try {
       switch (name) {
         case "quota":
-          await refreshQuota(key, controller.signal, settings);
+          await refreshQuota(key, controller.signal);
           break;
         case "balance":
           await refreshBalance(key, controller.signal);
@@ -278,7 +272,9 @@ export function createPoller(deps: PollerDeps): Poller {
       state.failures = 0;
       state.nextAt = now() + ttlFor(name, settings) + jitter();
     } catch (err) {
-      if (!(name === "usage" && err instanceof KenariError)) {
+      // A 429 (or any server-requested Retry-After) is transient: keep the
+      // retry schedule below but never raise a notice for it.
+      if (!(err instanceof KenariError && (err.status === 429 || err.retryAfterMs !== undefined))) {
         const message = `${LABELS[name]}: ${err instanceof Error ? err.message : String(err)}`;
         setError(name, message);
       }
@@ -344,8 +340,6 @@ export function createPoller(deps: PollerDeps): Poller {
     },
     onSettingsChanged(): void {
       const current = now();
-      lastAlerted.week = 0;
-      lastAlerted.month = 0;
       for (const name of RESOURCE_NAMES) {
         if (REQUIRES_KEY[name]) {
           resources[name].failures = 0;

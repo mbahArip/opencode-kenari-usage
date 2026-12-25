@@ -9,6 +9,21 @@ export type IndicatorDirection = "used" | "remaining";
 export type PacePrecision = 1 | 2;
 export type UsageRange = "today" | "24h" | "7d" | "30d";
 export type QuotaTone = "success" | "warning" | "danger";
+export type WeeklyResetReason = "used" | "week_unused" | "month_exhausted" | "not_eligible";
+
+export interface SystemNotice {
+  readonly id: string;
+  readonly key: string;
+  readonly message: string;
+  readonly at: number;
+  readonly resolvedAt?: number;
+}
+
+export interface NoticeState {
+  readonly active: ReadonlyArray<SystemNotice>;
+  readonly history: ReadonlyArray<SystemNotice>;
+  readonly lastSeenAt: number;
+}
 export type PaceStatus =
   | "on-track"
   | "tight"
@@ -26,7 +41,6 @@ export interface PublicSettings {
   readonly indicatorDirection: IndicatorDirection;
   readonly pacePrecision: PacePrecision;
   readonly refreshSeconds: number;
-  readonly quotaAlerts: boolean;
 }
 
 export interface QuotaWindow {
@@ -67,6 +81,12 @@ export interface WindowPayload extends QuotaWindow {
   readonly pace?: PaceDetail;
 }
 
+export interface WeeklyResetStatus {
+  readonly available: boolean;
+  readonly refillRp: number;
+  readonly reason?: WeeklyResetReason;
+}
+
 export interface PlanPayload {
   readonly name?: string;
   readonly endsAt?: string;
@@ -75,6 +95,7 @@ export interface PlanPayload {
     readonly week?: WindowPayload;
     readonly month?: WindowPayload;
   };
+  readonly weeklyReset?: WeeklyResetStatus;
 }
 
 export interface KenariCoupon {
@@ -151,6 +172,8 @@ export interface CatalogPricing {
   readonly cacheWritePerM?: number;
 }
 
+export type ReasoningOption = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+
 export interface CatalogModel {
   readonly rank: number;
   readonly id: string;
@@ -164,6 +187,7 @@ export interface CatalogModel {
   readonly inputModalities: ReadonlyArray<string>;
   readonly outputModalities: ReadonlyArray<string>;
   readonly reasoning: boolean;
+  readonly reasoningOptions: ReadonlyArray<ReasoningOption>;
   readonly toolCall: boolean;
   readonly pricing: CatalogPricing;
   readonly originalPricing?: CatalogPricing;
@@ -191,6 +215,7 @@ export interface SnapshotPayload {
   readonly series: Partial<Record<UsageRange, ReadonlyArray<UsagePoint>>>;
   readonly localUsage: UsageSummary;
   readonly catalog: ReadonlyArray<CatalogModel>;
+  readonly notifications: NoticeState;
   readonly catalogMeta?: {
     readonly usdIdrRate: number;
     readonly freeTier?: CatalogFreeTier;

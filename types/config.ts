@@ -23,7 +23,6 @@ export const Settings = Schema.Struct({
   indicatorDirection: IndicatorDirection,
   pacePrecision: PacePrecision,
   refreshSeconds: Schema.Number,
-  quotaAlerts: Schema.Boolean,
 });
 
 export type Settings = typeof Settings.Type;
@@ -36,7 +35,6 @@ export const DEFAULT_SETTINGS: Settings = {
   indicatorDirection: "remaining",
   pacePrecision: 2,
   refreshSeconds: 45,
-  quotaAlerts: true,
 };
 
 export const MIN_REFRESH_SECONDS = 15;
@@ -51,7 +49,6 @@ export const SettingsPatch = Schema.Struct({
   indicatorDirection: Schema.optional(IndicatorDirection),
   pacePrecision: Schema.optional(PacePrecision),
   refreshSeconds: Schema.optional(Schema.Number),
-  quotaAlerts: Schema.optional(Schema.Boolean),
 });
 
 export type SettingsPatch = typeof SettingsPatch.Type;
@@ -66,7 +63,6 @@ export const StoredSettingsPatch = Schema.Struct({
   indicatorDirection: Schema.optional(Schema.String),
   pacePrecision: Schema.optional(Schema.Number),
   refreshSeconds: Schema.optional(Schema.Number),
-  quotaAlerts: Schema.optional(Schema.Boolean),
 });
 
 /** Public projection sent to the GUI: the key itself never leaves the server. */
@@ -79,5 +75,4 @@ export interface PublicSettings {
   readonly indicatorDirection: IndicatorDirection;
   readonly pacePrecision: PacePrecision;
   readonly refreshSeconds: number;
-  readonly quotaAlerts: boolean;
 }

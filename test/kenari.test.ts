@@ -58,6 +58,7 @@ const quotaBody = {
         resets_at: "2026-12-20T00:00:00Z",
       },
     },
+    weekly_reset: { available: true, refill_rp: 12_000, reason: null },
   },
   coupon: null,
   alert_pct: 80,
@@ -222,6 +223,9 @@ describe("fetchKenari", () => {
     expect(view.plan?.windows.week?.budgetRp).toBe(75_000);
     expect(view.plan?.windows.week?.usedFrac).toBeCloseTo(0.4533);
     expect(view.plan?.windows.week?.remainingRp).toBe(41_000);
+    expect(view.plan?.weeklyReset?.available).toBe(true);
+    expect(view.plan?.weeklyReset?.refillRp).toBe(12_000);
+    expect(view.plan?.weeklyReset?.reason).toBeUndefined();
     expect(view.balance?.balanceRp).toBeCloseTo(25_000);
     expect(view.balance?.availableRp).toBeCloseTo(24_998.5);
     expect(view.balance?.reservedRp).toBeCloseTo(1.5);
@@ -396,6 +400,60 @@ describe("fetchKenari", () => {
     expect(view.series?.["7d"]?.length).toBe(7);
     expect(view.series?.today).toBeUndefined();
     expect(view.error).toContain("usage log: HTTP 429");
+  });
+
+  test("weekly reset unavailable carries the reason", async () => {
+    stubFetch((url) =>
+      url.pathname.endsWith("/account/quota")
+        ? {
+            body: {
+              ...quotaBody,
+              plan: {
+                ...quotaBody.plan,
+                weekly_reset: { available: false, refill_rp: 0, reason: "used" },
+              },
+            },
+          }
+        : defaultRoute(url),
+    );
+    const view = await fetchKenari({ apiKey: "kn-test" });
+    expect(view.plan?.weeklyReset?.available).toBe(false);
+    expect(view.plan?.weeklyReset?.refillRp).toBe(0);
+    expect(view.plan?.weeklyReset?.reason).toBe("used");
+  });
+
+  test("weekly reset null stays undefined", async () => {
+    stubFetch((url) =>
+      url.pathname.endsWith("/account/quota")
+        ? {
+            body: {
+              ...quotaBody,
+              plan: { ...quotaBody.plan, weekly_reset: null },
+            },
+          }
+        : defaultRoute(url),
+    );
+    const view = await fetchKenari({ apiKey: "kn-test" });
+    expect(view.plan?.weeklyReset).toBeUndefined();
+  });
+
+  test("weekly reset with unknown reason keeps status without reason", async () => {
+    stubFetch((url) =>
+      url.pathname.endsWith("/account/quota")
+        ? {
+            body: {
+              ...quotaBody,
+              plan: {
+                ...quotaBody.plan,
+                weekly_reset: { available: false, refill_rp: 0, reason: "tomorrow" },
+              },
+            },
+          }
+        : defaultRoute(url),
+    );
+    const view = await fetchKenari({ apiKey: "kn-test" });
+    expect(view.plan?.weeklyReset?.available).toBe(false);
+    expect(view.plan?.weeklyReset?.reason).toBeUndefined();
   });
 
   test("empty api key fails without a request", async () => {

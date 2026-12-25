@@ -71,6 +71,7 @@ const kenariLike: KenariData = {
         inputModalities: ["text", "image"],
         outputModalities: ["text"],
         reasoning: true,
+        reasoningOptions: [],
         toolCall: true,
         pricing: { inputPerM: 25000, outputPerM: 125000 },
       },

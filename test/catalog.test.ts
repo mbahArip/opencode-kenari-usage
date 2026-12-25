@@ -13,6 +13,7 @@ const modelsBody = {
       max_output_tokens: 128_000,
       modalities: { input: ["text", "image"], output: ["text"] },
       reasoning: true,
+      reasoning_options: ["low", "medium", "high", "xhigh", "max"],
       tool_call: true,
       sunset_at: null,
       pricing: { input: 25_000_000_000, output: 125_000_000_000, free: false, tiers: [] },
@@ -92,12 +93,42 @@ describe("parseCatalog", () => {
     expect(paid?.promoTeaser).toBe("20% off this week");
     expect(paid?.contextLength).toBe(1_000_000);
     expect(paid?.toolCall).toBe(true);
+    expect(paid?.reasoning).toBe(true);
+    expect(paid?.reasoningOptions).toEqual(["low", "medium", "high", "xhigh", "max"]);
 
     const free = catalog.models[1];
     expect(free?.rank).toBe(2);
     expect(free?.free).toBe(true);
     expect(free?.included).toBe(true);
     expect(free?.discountPct).toBeUndefined();
+    expect(free?.reasoningOptions).toEqual([]);
+  });
+
+  test("keeps only known reasoning levels", () => {
+    const catalog = parseCatalog(
+      {
+        data: [
+          {
+            id: "m3",
+            name: "M3",
+            owned_by: "acme",
+            endpoints: ["chat"],
+            reasoning: true,
+            reasoning_options: ["low", "ultra", "max", 3, null],
+          },
+        ],
+      },
+      {},
+    );
+    expect(catalog.models[0]?.reasoningOptions).toEqual(["low", "max"]);
+  });
+
+  test("absent reasoning options become an empty list", () => {
+    const catalog = parseCatalog(
+      { data: [{ id: "m4", name: "M4", owned_by: "acme", endpoints: ["chat"], reasoning: true }] },
+      {},
+    );
+    expect(catalog.models[0]?.reasoningOptions).toEqual([]);
   });
 
   test("marks subscriber-only models as included", () => {

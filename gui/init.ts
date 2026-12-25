@@ -1,7 +1,8 @@
 import plugin from "@opencode/plugin";
 import { KENARI_ICON } from "./components/components";
 import { createState } from "./components/state";
-import { renderComposer } from "./views/composer";
+import { renderComposer, renderComposerToolbar } from "./views/composer";
+import { renderNotification } from "./views/notifications";
 import { renderPanel } from "./views/panel";
 import { renderPopover } from "./views/popover";
 import { renderSettings } from "./views/settings";
@@ -11,20 +12,34 @@ export default plugin.defineWindow((ctx) => {
   const app = state.context;
 
   ctx.AddPopover({
-    id: "quota-detail-popover",
+    id: "ockq:popover-usage",
     render: (view) => view.Memo("popover", app.tickVersion(), () => renderPopover(view, app)),
+  });
+  ctx.AddPopover({
+    id: "ockq:popover-notifications",
+    render: (view) =>
+      view.Memo("ockq:popover-notifications", app.tickVersion(), () =>
+        renderNotification(view, app),
+      ),
   });
 
   ctx.AddSlot({
-    id: "slot-quota",
+    id: "ockq:slot-quota",
     at: "composer.before",
-    order: 998,
+    order: 999,
     render: (view, props) =>
       view.Memo("composer-slot", app.tickVersion(), () => renderComposer(view, app, props)),
   });
+  ctx.AddSlot({
+    id: "ockq:model-pricing",
+    at: "composer.before",
+    order: 998,
+    render: (view) =>
+      view.Memo("composer-toolbar-slot", app.tickVersion(), () => renderComposerToolbar(view, app)),
+  });
 
   ctx.AddPanel({
-    id: "kenari",
+    id: "panel",
     title: app.t("panel.title"),
     tabTitle: () => app.t("panel.title"),
     description: app.t("panel.description"),
@@ -50,7 +65,6 @@ export default plugin.defineWindow((ctx) => {
       { id: "indicator-direction", title: app.t("settings.indicatorDirection.title") },
       { id: "pace-precision", title: app.t("settings.pacePrecision.title") },
       { id: "refresh", title: app.t("settings.refresh.title") },
-      { id: "alerts", title: app.t("settings.alerts.title") },
       { id: "models", title: app.t("settings.sync.title") },
     ],
     render: (view) => view.Memo("settings", app.settingsVersion(), () => renderSettings(view, app)),

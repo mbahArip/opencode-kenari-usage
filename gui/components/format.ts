@@ -25,9 +25,9 @@ export function formatContext(tokens: number | undefined): string {
   if (tokens === undefined || tokens <= 0) return "—";
   if (tokens >= 1_000_000) {
     const millions = tokens / 1_000_000;
-    return `${Number.isInteger(millions) ? millions : millions.toFixed(1)}M`;
+    return `${Number.isInteger(millions) ? millions.toFixed(2) : millions.toFixed(2)}M`;
   }
-  return `${Math.round(tokens / 1000)}k`;
+  return `${Math.round(tokens / 1000).toFixed(2)}k`;
 }
 
 export function resolveCurrency(preference: CurrencyPreference, appLocale: string): CurrencyCode {

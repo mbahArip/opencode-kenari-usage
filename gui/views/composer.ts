@@ -5,9 +5,13 @@ import {
   quotaFillFraction,
   quotaFillPct,
   SIZE,
+  TEXTSIZE,
+  unreadNoticeCount,
 } from "../components/components";
 import { formatElapsed } from "../components/format";
-import type { AppContext } from "../components/state";
+import type { MessageKey } from "../components/i18n";
+import { MASCOT_VARIANTS, mascotStateFor } from "../components/mascot";
+import type { AppContext, MascotState } from "../components/state";
 
 function usageIndicator(app: AppContext, which: "week" | "month"): UiNode | null {
   const snapshot = app.snapshot();
@@ -18,20 +22,32 @@ function usageIndicator(app: AppContext, which: "week" | "month"): UiNode | null
     return style === "ring"
       ? ui.row(
           {
-            gap: SIZE.sm,
             align: "center",
+            px: SIZE.default,
+            py: SIZE.sm,
+            radius: SIZE.default,
+            gap: SIZE.default,
+            fill: "surface-1",
+            shadow: "raised",
           },
           [
             ui.loader(),
             ui.shimmer(label),
-            ui.loader({
-              size: SIZE.default,
+            ui.badge({
+              text: `-`,
+              variant: "subtle",
             }),
           ],
         )
       : ui.col(
           {
-            gap: SIZE.xs,
+            align: "center",
+            px: SIZE.sm,
+            py: SIZE["2xs"],
+            radius: SIZE.default,
+            gap: SIZE["2xs"],
+            fill: "surface-1",
+            shadow: "raised",
           },
           [
             ui.row({ align: "center", justify: "between", gap: SIZE.default, minW: 128 }, [
@@ -55,7 +71,7 @@ function usageIndicator(app: AppContext, which: "week" | "month"): UiNode | null
   const statusRing: Color = QUOTA_TONE_COLOR[window.tone];
   const statusBar: Tone = window.tone;
   const when = resetAt
-    ? formatElapsed(resetAt.getTime() - Date.now(), snapshot.settings.language)
+    ? formatElapsed(resetAt.getTime() - app.now(), snapshot.settings.language)
     : null;
   const tooltipText = resetAt
     ? app.t(direction === "used" ? "pill.usedReset" : "pill.remainingReset", {
@@ -70,11 +86,13 @@ function usageIndicator(app: AppContext, which: "week" | "month"): UiNode | null
     style === "ring"
       ? ui.row(
           {
-            gap: SIZE.sm,
             align: "center",
-            pad: SIZE.xs,
-            radius: SIZE.xs,
-            hover: "surface-hover",
+            px: SIZE.default,
+            py: SIZE.sm,
+            radius: SIZE.default,
+            gap: SIZE.default,
+            fill: "surface-1",
+            shadow: "raised",
           },
           [
             ui.progressCircle({
@@ -90,10 +108,13 @@ function usageIndicator(app: AppContext, which: "week" | "month"): UiNode | null
         )
       : ui.col(
           {
-            gap: SIZE.xs,
-            pad: SIZE.xs,
-            radius: SIZE.xs,
-            hover: "surface-hover",
+            align: "center",
+            px: SIZE.sm,
+            py: SIZE["2xs"],
+            radius: SIZE.default,
+            gap: SIZE["2xs"],
+            fill: "surface-1",
+            shadow: "raised",
           },
           [
             ui.row({ align: "center", justify: "between", gap: SIZE.default, minW: 128 }, [
@@ -115,24 +136,29 @@ function usageIndicator(app: AppContext, which: "week" | "month"): UiNode | null
     ui.text(tooltipText),
   ]);
 }
-type MascotState = "idle" | "thinking" | "working" | "error" | "done" | "analyzing";
-
-function mascotStateFor(session: Session | null): MascotState {
-  if (!session) return "idle";
-  if (session.status === "error") return "error";
-  if (session.status === "waiting-permission" || session.status === "waiting-question") {
-    return "analyzing";
-  }
-  if (session.busy) return "working";
-  return "idle";
+function mascotTooltipKey(state: MascotState, variant: number, app: AppContext): string {
+  const text = app.t(`mascot.${state}.${variant}` as MessageKey);
+  return text.length > 0 ? text : app.t("pill.usage");
 }
 
-function mascotAnimation(state: MascotState) {
-  return ui.image({
-    key: `ockq:animation`,
-    src: `animations/kenari-${state}.gif`,
-    h: SIZE["3xl"],
-  });
+function mascotAnimation(state: MascotState, app: AppContext) {
+  // Re-roll the variant only on state change so the tooltip text stays stable
+  // across the 1s ticker renders instead of reshuffling every second.
+  if (app.uiState.mascotState !== state) {
+    app.uiState.mascotState = state;
+    app.uiState.mascotVariant = Math.floor(Math.random() * MASCOT_VARIANTS);
+    if (state === "done") app.uiState.mascotDoneAt = app.now();
+  }
+  const variant = app.uiState.mascotVariant;
+
+  return ui.tooltip({}, [
+    ui.image({
+      key: `ockq:animation-${state}`,
+      src: `animations/kenari-${state}.gif`,
+      h: SIZE["3xl"],
+    }),
+    ui.text(mascotTooltipKey(state, variant, app)),
+  ]);
 }
 
 export function renderComposer(
@@ -144,41 +170,108 @@ export function renderComposer(
   const session = props.sessionId
     ? app.sessions.Get(props.sessionId, props.server)
     : app.sessions.Routed();
+  const state = mascotStateFor(
+    session,
+    app.uiState.mascotState,
+    app.now(),
+    app.uiState.mascotDoneAt,
+  );
+  const unreadNotificationCount = unreadNoticeCount(snapshot?.notifications);
+
   const children = [];
 
   // Left side (Popover)
   children.push(
-    ui.row({ gap: SIZE.sm, justify: "start", align: "center" }, [
-      ui.button({
-        key: "popover-trigger",
-        icon: KENARI_ICON,
-        text: app.t("pill.usage"),
-        onPress: () => {
-          app.popover.Open({
-            id: "quota-detail-popover",
-            anchorKey: "popover-trigger",
-            gap: SIZE.default,
-          });
-        },
-      }),
+    ui.row({ gap: SIZE.sm, justify: "start", align: "end" }, [
       ui.tooltip({}, [
-        ui.iconButton({
-          icon: "settings-gear",
-          onPress: () => {
-            app.layout.OpenSettings("ockq:settings");
+        ui.box(
+          {
+            key: "ockq:composer-popover",
+            px: SIZE.default,
+            py: SIZE.sm,
+            radius: SIZE.default,
+            gap: SIZE.default,
+            fill: "surface-1",
+            hover: "surface-hover",
+            press: "surface-press",
+            shadow: "raised",
+            role: "button",
+            onPress: () => {
+              app.popover.Open({
+                id: "ockq:popover-usage",
+                anchorKey: "ockq:composer-popover",
+                gap: SIZE.default,
+                side: "top",
+              });
+            },
           },
-        }),
-        ui.text(app.t("error.openSettings")),
+          [ui.icon(KENARI_ICON), ui.text(app.t("pill.usage"))],
+        ),
+        ui.text(app.t("pill.openUsage")),
       ]),
+      mascotAnimation(state, app),
     ]),
   );
 
   // Right side (Indicator)
   children.push(
-    ui.row({ gap: SIZE.sm, justify: "end", align: "center" }, [
+    ui.row({ gap: SIZE.sm, justify: "end", align: "end" }, [
       usageIndicator(app, "week"),
       usageIndicator(app, "month"),
-      mascotAnimation(mascotStateFor(session)),
+      ui.box(
+        {
+          key: "ockq:composer-extra",
+          radius: SIZE.default,
+          gap: SIZE["2xs"],
+          fill: "surface-1",
+          shadow: "raised",
+          role: "button",
+        },
+        [
+          ui.tooltip({}, [
+            ui.box({}, [
+              ui.iconButton({
+                key: "ockq:composer-notification",
+                icon: "ockq:bell",
+                menuTrigger: true,
+                variant: unreadNotificationCount === 0 ? "ghost" : "primary",
+                onPress: () => {
+                  app.markNotificationsSeen();
+                  app.popover.Open({
+                    id: "ockq:popover-notifications",
+                    anchorKey: "ockq:composer-notification",
+                    gap: SIZE.default,
+                    side: "top",
+                  });
+                },
+              }),
+              ui.box({
+                w: SIZE.sm,
+                h: SIZE.sm,
+                fill: "status-danger",
+                radius: SIZE.xl,
+                focusable: false,
+                opacity: unreadNotificationCount === 0 ? 0 : 1,
+                pin: {
+                  right: SIZE["2xs"],
+                  top: SIZE["2xs"],
+                },
+              }),
+            ]),
+            ui.text(app.t("notifications.open", { count: unreadNotificationCount })),
+          ]),
+          ui.tooltip({}, [
+            ui.iconButton({
+              key: "ockq:composer-settings",
+              icon: "settings-gear",
+              onPress: () => {
+                app.layout.OpenSettings("ockq:settings");
+              },
+            }),
+            ui.text(app.t("error.openSettings")),
+          ]),
+        ],
+      ),
     ]),
   );
 
@@ -191,4 +284,166 @@ export function renderComposer(
     },
     children,
   );
+}
+
+export function renderComposerToolbar(_view: View, app: AppContext) {
+  const selected = app.composer.Model();
+  if (selected?.providerId !== "kenari") return;
+  const snapshot = app.snapshot();
+  const modelsCatalogue = snapshot?.catalog ?? [];
+  const currentModel = modelsCatalogue.find((model) => model.id === selected.modelId);
+  if (!currentModel) return;
+
+  const inputModalities: UiNode[] = [
+    ui.tooltip({ side: "top" }, [
+      ui.icon("outline-text", {
+        color: currentModel.inputModalities.includes("text") ? "text-base" : "text-weaker",
+        size: TEXTSIZE.sm,
+      }),
+      ui.text("Text"),
+    ]),
+    ui.tooltip({ side: "top" }, [
+      ui.icon("outline-photo", {
+        color: currentModel.inputModalities.includes("image") ? "text-base" : "text-weaker",
+        size: TEXTSIZE.sm,
+      }),
+      ui.text("Image"),
+    ]),
+    ui.tooltip({ side: "top" }, [
+      ui.icon("file-document", {
+        color: currentModel.inputModalities.includes("pdf") ? "text-base" : "text-weaker",
+        size: TEXTSIZE.sm,
+      }),
+      ui.text("PDF"),
+    ]),
+    ui.tooltip({ side: "top" }, [
+      ui.icon("file-document", {
+        color: currentModel.inputModalities.includes("file") ? "text-base" : "text-weaker",
+        size: TEXTSIZE.sm,
+      }),
+      ui.text("File"),
+    ]),
+    ui.tooltip({ side: "top" }, [
+      ui.icon("outline-wave-audio", {
+        color: currentModel.inputModalities.includes("audio") ? "text-base" : "text-weaker",
+        size: TEXTSIZE.sm,
+      }),
+      ui.text("Audio"),
+    ]),
+    ui.tooltip({ side: "top" }, [
+      ui.icon("outline-video", {
+        color: currentModel.inputModalities.includes("video") ? "text-base" : "text-weaker",
+        size: TEXTSIZE.sm,
+      }),
+      ui.text("Video"),
+    ]),
+  ];
+
+  return ui.row({}, [
+    ui.row({ align: "center", justify: "end", gap: SIZE.default, grow: 1 }, [
+      ui.row(
+        {
+          align: "center",
+          gap: SIZE.sm,
+        },
+        [
+          ...(currentModel.discountPct
+            ? [
+                ui.row(
+                  {
+                    px: SIZE.sm,
+                    py: SIZE.xs,
+                    radius: SIZE.default,
+                    gap: SIZE.default,
+                    fill: "status-info-bg",
+                    shadow: "raised",
+                  },
+                  [
+                    ui.text(`${currentModel.discountPct}% Off`, {
+                      size: TEXTSIZE.sm,
+                      color: "status-info",
+                    }),
+                  ],
+                ),
+              ]
+            : []),
+          ui.row(
+            {
+              px: SIZE.sm,
+              py: SIZE.xs,
+              radius: SIZE.default,
+              gap: SIZE.default,
+              fill: "surface-1",
+              shadow: "raised",
+            },
+            [
+              ui.text("Input:", {
+                color: "text-weak",
+                size: TEXTSIZE.sm,
+                textAlign: "end",
+                weight: "medium",
+              }),
+              ui.text(
+                currentModel.discountPct
+                  ? app.money(
+                      currentModel.pricing.inputPerM -
+                        (currentModel.discountPct / 100) * currentModel.pricing.inputPerM,
+                    )
+                  : app.money(currentModel.pricing.inputPerM),
+                {
+                  color: "text-weak",
+                  size: TEXTSIZE.sm,
+                  textAlign: "end",
+                  tabular: true,
+                },
+              ),
+            ],
+          ),
+          ui.row(
+            {
+              px: SIZE.sm,
+              py: SIZE.xs,
+              radius: SIZE.default,
+              gap: SIZE.default,
+              fill: "surface-1",
+              shadow: "raised",
+            },
+            [
+              ui.text("Output:", {
+                color: "text-weak",
+                size: TEXTSIZE.sm,
+                textAlign: "end",
+                weight: "medium",
+              }),
+              ui.text(
+                currentModel.discountPct
+                  ? app.money(
+                      currentModel.pricing.outputPerM -
+                        (currentModel.discountPct / 100) * currentModel.pricing.outputPerM,
+                    )
+                  : app.money(currentModel.pricing.outputPerM),
+                {
+                  color: "text-weak",
+                  size: TEXTSIZE.sm,
+                  textAlign: "end",
+                  tabular: true,
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+      ui.row(
+        {
+          px: SIZE.sm,
+          py: SIZE.xs,
+          radius: SIZE.default,
+          gap: SIZE.xs,
+          fill: "surface-1",
+          shadow: "raised",
+        },
+        inputModalities,
+      ),
+    ]),
+  ]);
 }

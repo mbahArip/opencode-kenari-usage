@@ -13,6 +13,7 @@ const catalogModel: CatalogModel = {
   inputModalities: ["text"],
   outputModalities: ["text"],
   reasoning: true,
+  reasoningOptions: [],
   toolCall: true,
   pricing: { inputPerM: 12_500, outputPerM: 37_500, cacheReadPerM: 375 },
 };

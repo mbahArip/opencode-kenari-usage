@@ -49,7 +49,6 @@ export function applySettingsPatch(base: Settings, patch: SettingsPatch): Settin
     indicatorDirection: patch.indicatorDirection ?? base.indicatorDirection,
     pacePrecision: patch.pacePrecision ?? base.pacePrecision,
     refreshSeconds: clampRefresh(patch.refreshSeconds ?? base.refreshSeconds),
-    quotaAlerts: patch.quotaAlerts ?? base.quotaAlerts,
   };
 }
 
@@ -69,7 +68,6 @@ export function parseSettings(raw: unknown): Settings {
       ),
       pacePrecision: asPacePrecision(parsed.pacePrecision, DEFAULT_SETTINGS.pacePrecision),
       ...(parsed.refreshSeconds === undefined ? {} : { refreshSeconds: parsed.refreshSeconds }),
-      ...(parsed.quotaAlerts === undefined ? {} : { quotaAlerts: parsed.quotaAlerts }),
     });
   } catch (err) {
     console.warn("[ockq] stored settings unreadable, using defaults", err);
@@ -90,7 +88,6 @@ export function publicSettings(settings: Settings): PublicSettings {
     indicatorDirection: settings.indicatorDirection,
     pacePrecision: settings.pacePrecision,
     refreshSeconds: settings.refreshSeconds,
-    quotaAlerts: settings.quotaAlerts,
   };
 }
 
@@ -107,6 +104,5 @@ export async function saveSettings(storage: SettingsStore, settings: Settings): 
     indicatorDirection: settings.indicatorDirection,
     pacePrecision: settings.pacePrecision,
     refreshSeconds: settings.refreshSeconds,
-    quotaAlerts: settings.quotaAlerts,
   });
 }

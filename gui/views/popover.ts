@@ -1,9 +1,11 @@
 import ui from "@opencode/ui";
 import {
+  controlBox,
   Header,
   hasKenariData,
   quotaFillFraction,
   quotaFillPct,
+  readOption,
   resetNode,
   SIZE,
   TEXTSIZE,
@@ -11,7 +13,7 @@ import {
 import { formatElapsed, formatTokens } from "../components/format";
 import type { MessageKey } from "../components/i18n";
 import type { AppContext } from "../components/state";
-import type { UsageRange, WindowPayload } from "../components/types";
+import type { PaceStatus, UsageRange, WeeklyResetStatus, WindowPayload } from "../components/types";
 
 const RANGES: ReadonlyArray<UsageRange> = ["today", "24h", "7d", "30d"];
 const RANGE_KEYS: Record<UsageRange, MessageKey> = {
@@ -24,9 +26,24 @@ const QUOTA_LABELS: Record<"week" | "month", MessageKey> = {
   week: "quota.weekly",
   month: "quota.monthly",
 };
+const DAY_MS = 1_000 * 60 * 60 * 24;
+const PACE_TONE: Record<PaceStatus, "neutral" | "warning" | "danger" | "success"> = {
+  "on-track": "success",
+  tight: "warning",
+  "will-exceed": "danger",
+  "limit-reached": "danger",
+  "insufficient-data": "neutral",
+  "window-ended": "neutral",
+};
 
-function isUsageRange(value: string | undefined): value is UsageRange {
-  return value !== undefined && RANGES.includes(value as UsageRange);
+function expireColor(endsMs: number): Color {
+  if (endsMs < 3 * DAY_MS) {
+    return "status-danger";
+  }
+  if (endsMs < 7 * DAY_MS) {
+    return "status-warning";
+  }
+  return "status-success";
 }
 
 function stat(label: string, value: string): UiNode {
@@ -37,7 +54,6 @@ function stat(label: string, value: string): UiNode {
       pad: SIZE.default,
       fill: "surface-hover",
       radius: SIZE.default,
-      raise: true,
       shadow: "raised",
     },
     [
@@ -53,11 +69,21 @@ function stat(label: string, value: string): UiNode {
   );
 }
 
-// function chartLabel(app: AppContext, point: UsagePoint, hourly: boolean): string {
-//   if (hourly && point.at !== undefined) return app.i18n.Date(point.at, "time");
-//   return point.label;
-// }
+const WEEKLY_RESET_REASON_KEYS: Record<string, MessageKey> = {
+  used: "quota.weeklyReset.used",
+  week_unused: "quota.weeklyReset.weekUnused",
+  month_exhausted: "quota.weeklyReset.monthExhausted",
+  not_eligible: "quota.weeklyReset.notEligible",
+};
 
+function weeklyResetLabel(app: AppContext, weeklyReset: WeeklyResetStatus): string {
+  if (weeklyReset.available) {
+    return app.t("quota.weeklyReset.available", { amount: app.money(weeklyReset.refillRp) });
+  }
+  const key =
+    weeklyReset.reason !== undefined ? WEEKLY_RESET_REASON_KEYS[weeklyReset.reason] : undefined;
+  return app.t(key ?? "quota.weeklyReset.notEligible");
+}
 function quotaSection(app: AppContext, labelKey: MessageKey, window: WindowPayload): UiNode {
   const direction = app.snapshot()?.settings.indicatorDirection ?? "remaining";
   const quota: UiNode[] = [
@@ -102,14 +128,7 @@ function quotaSection(app: AppContext, labelKey: MessageKey, window: WindowPaylo
 
   if (window.pace) {
     const pace = window.pace;
-    const tone: "neutral" | "accent" | "subtle" | "warning" | "danger" | "success" =
-      pace.status === "on-track"
-        ? "success"
-        : pace.status === "tight"
-          ? "warning"
-          : pace.status === "will-exceed" || pace.status === "limit-reached"
-            ? "danger"
-            : "neutral";
+    const tone = PACE_TONE[pace.status];
 
     if (
       pace.status === "insufficient-data" ||
@@ -218,7 +237,6 @@ function quotaSection(app: AppContext, labelKey: MessageKey, window: WindowPaylo
       w: "full",
       fill: "surface-hover",
       radius: SIZE.default,
-      raise: true,
       shadow: "raised",
     },
     quota,
@@ -244,7 +262,10 @@ function loadingColumn(app: AppContext): UiNode {
     ui.row({ gap: SIZE.default, w: "full", pad: SIZE.default }, [Header(app)]),
     ui.divider(),
     ui.col({ gap: SIZE.default, w: "full", pad: SIZE.default }, [
-      stateColumn([ui.loader(), ui.text(app.t("loading"), { size: 12, color: "text-weak" })]),
+      stateColumn([
+        ui.loader(),
+        ui.text(app.t("loading"), { size: TEXTSIZE.default, color: "text-weak" }),
+      ]),
     ]),
   ]);
 }
@@ -275,15 +296,17 @@ function errorColumn(app: AppContext, message: string, missingKey: boolean): UiN
   children.push(
     missingKey
       ? ui.button({
+          key: "ockq:popover-settings",
           text: app.t("error.openSettings"),
           icon: "settings-gear",
           variant: "neutral",
           size: "small",
           mt: SIZE.sm,
           w: "full",
-          onPress: () => app.layout.OpenSettings("ockq"),
+          onPress: () => app.layout.OpenSettings("ockq:settings"),
         })
       : ui.button({
+          key: "ockq:popover-retry",
           text: app.t("error.retry"),
           icon: "outline-rotate-clockwise",
           variant: "neutral",
@@ -312,8 +335,6 @@ export function renderPopover(view: View, app: AppContext): UiNode {
   const range = app.uiState.popoverRange;
   const usage = snapshot.usage[range];
   const plan = snapshot.plan;
-  // const series = snapshot.series[range];
-  // const hourly = range === "today" || range === "24h";
 
   const children: UiNode[] = [];
   const balance: UiNode[] = [
@@ -339,14 +360,7 @@ export function renderPopover(view: View, app: AppContext): UiNode {
   if (plan?.name) {
     const endsAt = plan.endsAt;
     const endsMs = endsAt ? Date.parse(endsAt) - app.now() : Number.NaN;
-    const dayMs = 1_000 * 60 * 60 * 24;
-    // Since plan is monthly, can separate to last 3 days, last 7 days, and rest
-    const expireColor: Color =
-      endsMs < 3 * dayMs // Includes expired (< 0) and last 3 days
-        ? "status-danger"
-        : endsMs < 7 * dayMs // Between 3 and 7 days
-          ? "status-warning"
-          : "status-success";
+    const color = expireColor(endsMs);
 
     children.push(
       ui.col({}, [
@@ -368,7 +382,7 @@ export function renderPopover(view: View, app: AppContext): UiNode {
 
                 ui.text(formatElapsed(endsMs, app.language()), {
                   size: TEXTSIZE.default,
-                  color: expireColor,
+                  color,
                   weight: "semibold",
                 }),
               ]),
@@ -406,11 +420,11 @@ export function renderPopover(view: View, app: AppContext): UiNode {
             weight: "semibold",
           }),
           ui.button({
+            key: "ockq:popover-detailed",
             text: app.t("usage.detailed"),
             size: "small",
-            variant: "ghost-muted",
             onPress: () => {
-              app.layout.OpenPanel("kenari");
+              app.layout.OpenPanel("ockq:panel");
             },
           }),
         ],
@@ -430,40 +444,6 @@ export function renderPopover(view: View, app: AppContext): UiNode {
     ]),
   );
 
-  // // Usage chart
-  // if (series && series.length > 0) {
-  //   children.push(
-  //     ui.text("Request trend"),
-  //     ui.chart({
-  //       mt: SIZE.xl,
-  //       kind: "line",
-  //       labels: series.map((point) => chartLabel(app, point, hourly)),
-  //       series: [{ name: t("usage.chart"), values: series.map((point) => point.requests) }],
-  //       w: "full",
-  //       label: t("usage.chart"),
-  //       height: 72,
-  //     }),
-  //   );
-  // } else {
-  //   children.push(
-  //     ui.row(
-  //       {
-  //         align: "center",
-  //         justify: "center",
-  //         gap: SIZE.sm,
-  //         pad: SIZE.lg,
-  //         h: 96,
-  //         border: "border-weak",
-  //         radius: SIZE.default,
-  //       },
-  //       [
-  //         ui.icon("warning", { size: TEXTSIZE.lg, color: "text-weaker" }),
-  //         ui.text(t("usage.noData"), { size: TEXTSIZE.default, color: "text-weaker" }),
-  //       ],
-  //     ),
-  //   );
-  // }
-
   // Quota sections
   if (plan?.windows.week || plan?.windows.month) {
     children.push(
@@ -480,6 +460,23 @@ export function renderPopover(view: View, app: AppContext): UiNode {
               size: TEXTSIZE.xl,
               weight: "semibold",
             }),
+            ...(snapshot.plan?.weeklyReset
+              ? [
+                  ui.tooltip({}, [
+                    ui.button({
+                      key: "ockq:popover-weekly-reset",
+                      icon: "refresh",
+                      text: app.t("quota.weeklyReset"),
+                      disabled: !snapshot.plan.weeklyReset.available,
+                      size: "small",
+                      onPress: () => {
+                        app.system.OpenExternal("https://kenari.id/plan");
+                      },
+                    }),
+                    ui.text(weeklyResetLabel(app, snapshot.plan.weeklyReset)),
+                  ]),
+                ]
+              : []),
           ],
         ),
         ...(plan.windows.week ? [quotaSection(app, QUOTA_LABELS.week, plan.windows.week)] : []),
@@ -515,7 +512,6 @@ export function renderPopover(view: View, app: AppContext): UiNode {
       fill: "surface-1",
       radius: SIZE.lg,
       border: "border-weak",
-      raise: true,
       shadow: "raised",
       clip: true,
     },
@@ -530,18 +526,25 @@ export function renderPopover(view: View, app: AppContext): UiNode {
         },
         [
           Header(app),
-          ui.select({
-            key: `ockq:popover-range`,
-            value: range,
-            options: RANGES.map((value) => ({ value, label: t(RANGE_KEYS[value]) })),
-            label: t("popover.range"),
-            help: t("popover.range"),
-            onChange: view.Handler((event) => {
-              if (!isUsageRange(event.value)) return;
-              app.uiState.popoverRange = event.value;
-              app.fireUi();
-            }),
-          }),
+          ui.tooltip({}, [
+            controlBox([
+              ui.select({
+                key: "ockq:popover-range",
+                value: range,
+                options: RANGES.map((value) => ({ value, label: t(RANGE_KEYS[value]) })),
+                label: t("popover.range"),
+                onChange: view.Handler((event) => {
+                  const next = readOption(event.value, RANGES);
+                  if (!next) {
+                    return;
+                  }
+                  app.uiState.popoverRange = next;
+                  app.fireUi();
+                }),
+              }),
+            ]),
+            ui.text(t("popover.range")),
+          ]),
         ],
       ),
       ui.divider(),

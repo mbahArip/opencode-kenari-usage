@@ -41,6 +41,32 @@ export interface UsagePoint {
   readonly catalogRp?: number;
 }
 
+export type WeeklyResetReason = "used" | "week_unused" | "month_exhausted" | "not_eligible";
+
+/** One system notification: a resource error or a one-off failure. */
+export interface SystemNotice {
+  readonly id: string;
+  /** Stable key of the underlying condition (resource name, `updateModels`). */
+  readonly key: string;
+  readonly message: string;
+  /** First seen, epoch ms. Also the sort key for history. */
+  readonly at: number;
+  readonly resolvedAt?: number;
+}
+
+export interface NoticeState {
+  readonly active: ReadonlyArray<SystemNotice>;
+  readonly history: ReadonlyArray<SystemNotice>;
+  /** Epoch ms when the notifications popover was last opened. */
+  readonly lastSeenAt: number;
+}
+
+export interface WeeklyResetStatus {
+  readonly available: boolean;
+  readonly refillRp: number;
+  readonly reason?: WeeklyResetReason;
+}
+
 export interface KenariPlan {
   readonly name?: string;
   readonly endsAt?: string;
@@ -49,6 +75,7 @@ export interface KenariPlan {
     readonly week?: QuotaWindow;
     readonly month?: QuotaWindow;
   };
+  readonly weeklyReset?: WeeklyResetStatus;
 }
 
 export interface KenariCoupon {
@@ -126,6 +153,17 @@ export interface CatalogPricing {
   readonly cacheWritePerM?: number;
 }
 
+export const REASONING_OPTIONS = [
+  "none",
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+] as const;
+export type ReasoningOption = (typeof REASONING_OPTIONS)[number];
+
 export interface CatalogModel {
   /** Position in the live catalog, 1-based. */
   readonly rank: number;
@@ -142,6 +180,8 @@ export interface CatalogModel {
   readonly inputModalities: ReadonlyArray<string>;
   readonly outputModalities: ReadonlyArray<string>;
   readonly reasoning: boolean;
+  readonly reasoningOptions: ReadonlyArray<ReasoningOption>;
+
   readonly toolCall: boolean;
   readonly pricing: CatalogPricing;
   readonly originalPricing?: CatalogPricing;

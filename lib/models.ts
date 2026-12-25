@@ -30,6 +30,10 @@ function buildModel(providerID: Provider.ID, model: CatalogModel, usdIdrRate: nu
       ? { input: 0, output: 0, cache: { read: 0, write: 0 } }
       : { input, output: outputCost, cache: { read: cacheRead, write: cacheWrite } },
   );
+  // const variants = model.reasoningOptions.map((level) => ({
+  //   id: Model.VariantID.make(level),
+  //   settings: { reasoningEffort: level },
+  // }));
   return {
     ...base,
     name: model.name,
@@ -41,6 +45,7 @@ function buildModel(providerID: Provider.ID, model: CatalogModel, usdIdrRate: nu
       input: model.inputModalities.length > 0 ? [...model.inputModalities] : ["text"],
       output: model.outputModalities.length > 0 ? [...model.outputModalities] : ["text"],
     },
+    // variants,
   };
 }
 

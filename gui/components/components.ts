@@ -1,7 +1,13 @@
 import ui from "@opencode/ui";
 import { formatElapsed } from "./format";
 import type { AppContext } from "./state";
-import type { CatalogModel, IndicatorDirection, QuotaTone, SnapshotPayload } from "./types";
+import type {
+  CatalogModel,
+  IndicatorDirection,
+  NoticeState,
+  QuotaTone,
+  SnapshotPayload,
+} from "./types";
 
 export const KENARI_ICON = "ockq:kenari";
 export const SIZE = {
@@ -65,6 +71,16 @@ export function hasKenariData(snapshot: SnapshotPayload): boolean {
   return Boolean(snapshot.plan || snapshot.balance || Object.keys(snapshot.usage).length > 0);
 }
 
+/** Notices created since the notifications popover was last opened. */
+export function unreadNoticeCount(notices: NoticeState | undefined): number {
+  if (!notices) return 0;
+  const { lastSeenAt } = notices;
+  return (
+    notices.active.filter((notice) => notice.at > lastSeenAt).length +
+    notices.history.filter((notice) => notice.at > lastSeenAt).length
+  );
+}
+
 export function resetLabel(app: AppContext, resetsAt: string | undefined): string {
   const ms = resetsAt ? Date.parse(resetsAt) - app.now() : Number.NaN;
   if (!Number.isFinite(ms) || ms <= 1000) {
@@ -75,6 +91,61 @@ export function resetLabel(app: AppContext, resetsAt: string | undefined): strin
 
 export function resetNode(app: AppContext, resetsAt: string | undefined): UiNode {
   return ui.text(resetLabel(app, resetsAt), { size: TEXTSIZE.default, color: "text-weaker" });
+}
+
+/** Raised panel section card shared by the usage and model tabs. */
+export function sectionCard(children: UiNode[]): UiNode {
+  return ui.col(
+    {
+      gap: SIZE.default,
+    },
+    children,
+  );
+}
+
+export function sectionTitle(title: string): UiNode {
+  return ui.text(title, {
+    size: TEXTSIZE.xl,
+    weight: "semibold",
+    color: "text-strong",
+  });
+}
+
+export function loadingState(app: AppContext, pad: number = SIZE.xl, minH?: number): UiNode {
+  return ui.col(
+    {
+      align: "center",
+      justify: "center",
+      gap: SIZE.default,
+      pad,
+      w: "full",
+      fill: "surface-1",
+      radius: SIZE.default,
+      shadow: "raised",
+      minH: minH,
+    },
+    [ui.loader(), ui.text(app.t("loading"), { size: TEXTSIZE.default, color: "text-weak" })],
+  );
+}
+
+/** Bordered frame that gives a select or field its own surface. */
+export function controlBox(children: UiNode[]): UiNode {
+  return ui.box(
+    {
+      border: "border-weak",
+      fill: "surface-1",
+      radius: SIZE.sm,
+      clip: true,
+    },
+    children,
+  );
+}
+
+export function readOption<T extends string>(
+  value: string | undefined,
+  options: ReadonlyArray<T>,
+): T | undefined {
+  return options.find((item) => item === value);
 }
 
 function hslToHex(hue: number, saturation: number, lightness: number): string {
@@ -172,7 +243,9 @@ function rgbToHue({ r, g, b }: { r: number; g: number; b: number }): number {
 /** Provider for an OpenCode model key, resolved through the Kenari catalog. */
 export function providerForModel(model: string, catalog: ReadonlyArray<CatalogModel>): string {
   const bare = model.slice(model.lastIndexOf("/") + 1);
-  const entry = catalog.find((item) => item.id === bare);
+  const entry =
+    catalog.find((item) => item.id === bare) ??
+    catalog.find((item) => item.id.startsWith(`${bare}-`) || bare.startsWith(`${item.id}-`));
   if (entry) return entry.provider;
   const slash = model.indexOf("/");
   return slash < 0 ? "unknown" : model.slice(0, slash);
