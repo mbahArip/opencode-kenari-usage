@@ -59,4 +59,50 @@ describe("settings", () => {
       warn.mockRestore();
     }
   });
+
+  test("parses view defaults with rows as the catalog default", () => {
+    expect(DEFAULT_SETTINGS.defaultCatalogView).toBe("rows");
+    expect(DEFAULT_SETTINGS.defaultPanelMetric).toBe("requests");
+    expect(DEFAULT_SETTINGS.defaultPanelRange).toBe("7d");
+    expect(DEFAULT_SETTINGS.defaultPopoverRange).toBe("24h");
+    expect(DEFAULT_SETTINGS.defaultPanelTab).toBe("usage");
+
+    const tuned = applySettingsPatch(DEFAULT_SETTINGS, {
+      defaultCatalogView: "table",
+      defaultPanelMetric: "cost",
+      defaultPanelRange: "30d",
+      defaultPopoverRange: "7d",
+      defaultPanelTab: "models",
+    });
+    expect(tuned.defaultCatalogView).toBe("table");
+    expect(tuned.defaultPanelMetric).toBe("cost");
+    expect(tuned.defaultPanelRange).toBe("30d");
+    expect(tuned.defaultPopoverRange).toBe("7d");
+    expect(tuned.defaultPanelTab).toBe("models");
+
+    const parsed = parseSettings({
+      apiKey: "kn-keep-me",
+      defaultCatalogView: "grid",
+      defaultPanelMetric: "tokens",
+      defaultPanelRange: "24h",
+      defaultPopoverRange: "1y",
+      defaultPanelTab: "catalog",
+    });
+    expect(parsed.apiKey).toBe("kn-keep-me");
+    expect(parsed.defaultCatalogView).toBe("rows");
+    expect(parsed.defaultPanelMetric).toBe("requests");
+    expect(parsed.defaultPanelRange).toBe("7d");
+    expect(parsed.defaultPopoverRange).toBe("24h");
+    expect(parsed.defaultPanelTab).toBe("usage");
+  });
+
+  test("public settings carry the view defaults", () => {
+    const publicView = publicSettings({
+      ...DEFAULT_SETTINGS,
+      defaultCatalogView: "table",
+      defaultPanelTab: "models",
+    });
+    expect(publicView.defaultCatalogView).toBe("table");
+    expect(publicView.defaultPanelTab).toBe("models");
+  });
 });

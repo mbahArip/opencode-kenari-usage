@@ -1,11 +1,16 @@
 import { Schema } from "effect";
 import {
+  type CatalogView,
   DEFAULT_SETTINGS,
   type IndicatorDirection,
   type IndicatorStyle,
   MAX_REFRESH_SECONDS,
   MIN_REFRESH_SECONDS,
   type PacePrecision,
+  type PanelMetric,
+  type PanelRange,
+  type PanelTab,
+  type PopoverRange,
   type PublicSettings,
   type Settings,
   type SettingsPatch,
@@ -39,6 +44,28 @@ function asPacePrecision(value: number | undefined, fallback: PacePrecision): Pa
   return value === 1 || value === 2 ? value : fallback;
 }
 
+function asCatalogView(value: string | undefined, fallback: CatalogView): CatalogView {
+  return value === "table" || value === "rows" ? value : fallback;
+}
+
+function asPanelMetric(value: string | undefined, fallback: PanelMetric): PanelMetric {
+  return value === "requests" || value === "cost" ? value : fallback;
+}
+
+function asPanelRange(value: string | undefined, fallback: PanelRange): PanelRange {
+  return value === "today" || value === "7d" || value === "30d" ? value : fallback;
+}
+
+function asPopoverRange(value: string | undefined, fallback: PopoverRange): PopoverRange {
+  return value === "today" || value === "24h" || value === "7d" || value === "30d"
+    ? value
+    : fallback;
+}
+
+function asPanelTab(value: string | undefined, fallback: PanelTab): PanelTab {
+  return value === "usage" || value === "models" ? value : fallback;
+}
+
 export function applySettingsPatch(base: Settings, patch: SettingsPatch): Settings {
   const trimmed = patch.apiKey?.trim();
   return {
@@ -49,6 +76,11 @@ export function applySettingsPatch(base: Settings, patch: SettingsPatch): Settin
     indicatorDirection: patch.indicatorDirection ?? base.indicatorDirection,
     pacePrecision: patch.pacePrecision ?? base.pacePrecision,
     refreshSeconds: clampRefresh(patch.refreshSeconds ?? base.refreshSeconds),
+    defaultCatalogView: patch.defaultCatalogView ?? base.defaultCatalogView,
+    defaultPanelMetric: patch.defaultPanelMetric ?? base.defaultPanelMetric,
+    defaultPanelRange: patch.defaultPanelRange ?? base.defaultPanelRange,
+    defaultPopoverRange: patch.defaultPopoverRange ?? base.defaultPopoverRange,
+    defaultPanelTab: patch.defaultPanelTab ?? base.defaultPanelTab,
   };
 }
 
@@ -68,6 +100,20 @@ export function parseSettings(raw: unknown): Settings {
       ),
       pacePrecision: asPacePrecision(parsed.pacePrecision, DEFAULT_SETTINGS.pacePrecision),
       ...(parsed.refreshSeconds === undefined ? {} : { refreshSeconds: parsed.refreshSeconds }),
+      defaultCatalogView: asCatalogView(
+        parsed.defaultCatalogView,
+        DEFAULT_SETTINGS.defaultCatalogView,
+      ),
+      defaultPanelMetric: asPanelMetric(
+        parsed.defaultPanelMetric,
+        DEFAULT_SETTINGS.defaultPanelMetric,
+      ),
+      defaultPanelRange: asPanelRange(parsed.defaultPanelRange, DEFAULT_SETTINGS.defaultPanelRange),
+      defaultPopoverRange: asPopoverRange(
+        parsed.defaultPopoverRange,
+        DEFAULT_SETTINGS.defaultPopoverRange,
+      ),
+      defaultPanelTab: asPanelTab(parsed.defaultPanelTab, DEFAULT_SETTINGS.defaultPanelTab),
     });
   } catch (err) {
     console.warn("[ockq] stored settings unreadable, using defaults", err);
@@ -88,6 +134,11 @@ export function publicSettings(settings: Settings): PublicSettings {
     indicatorDirection: settings.indicatorDirection,
     pacePrecision: settings.pacePrecision,
     refreshSeconds: settings.refreshSeconds,
+    defaultCatalogView: settings.defaultCatalogView,
+    defaultPanelMetric: settings.defaultPanelMetric,
+    defaultPanelRange: settings.defaultPanelRange,
+    defaultPopoverRange: settings.defaultPopoverRange,
+    defaultPanelTab: settings.defaultPanelTab,
   };
 }
 
@@ -104,5 +155,10 @@ export async function saveSettings(storage: SettingsStore, settings: Settings): 
     indicatorDirection: settings.indicatorDirection,
     pacePrecision: settings.pacePrecision,
     refreshSeconds: settings.refreshSeconds,
+    defaultCatalogView: settings.defaultCatalogView,
+    defaultPanelMetric: settings.defaultPanelMetric,
+    defaultPanelRange: settings.defaultPanelRange,
+    defaultPopoverRange: settings.defaultPopoverRange,
+    defaultPanelTab: settings.defaultPanelTab,
   });
 }

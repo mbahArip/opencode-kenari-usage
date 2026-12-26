@@ -8,6 +8,10 @@ export type IndicatorStyle = "ring" | "bar";
 export type IndicatorDirection = "used" | "remaining";
 export type PacePrecision = 1 | 2;
 export type UsageRange = "today" | "24h" | "7d" | "30d";
+export type PanelRange = "today" | "7d" | "30d";
+export type PanelMetric = "requests" | "cost";
+export type PanelTab = "usage" | "models";
+export type CatalogView = "table" | "rows";
 export type QuotaTone = "success" | "warning" | "danger";
 export type WeeklyResetReason = "used" | "week_unused" | "month_exhausted" | "not_eligible";
 
@@ -41,6 +45,11 @@ export interface PublicSettings {
   readonly indicatorDirection: IndicatorDirection;
   readonly pacePrecision: PacePrecision;
   readonly refreshSeconds: number;
+  readonly defaultCatalogView: CatalogView;
+  readonly defaultPanelMetric: PanelMetric;
+  readonly defaultPanelRange: PanelRange;
+  readonly defaultPopoverRange: UsageRange;
+  readonly defaultPanelTab: PanelTab;
 }
 
 export interface QuotaWindow {

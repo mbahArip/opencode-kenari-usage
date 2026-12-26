@@ -1,12 +1,18 @@
 import ui from "@opencode/ui";
-import { controlBox, readOption, SIZE, TEXTSIZE } from "../components/components";
+import { readOption, SIZE, sectionTitle, TEXTSIZE } from "../components/components";
+import type { MessageKey } from "../components/i18n";
 import type { AppContext } from "../components/state";
 import type {
+  CatalogView,
   CurrencyPreference,
   IndicatorDirection,
   IndicatorStyle,
   Language,
   PacePrecision,
+  PanelMetric,
+  PanelRange,
+  PanelTab,
+  UsageRange,
 } from "../components/types";
 
 export const SETTINGS_PAGE_ID = "ockq";
@@ -17,6 +23,17 @@ const CURRENCIES: ReadonlyArray<CurrencyPreference> = ["system", "USD", "IDR"];
 const INDICATORS: ReadonlyArray<IndicatorStyle> = ["ring", "bar"];
 const INDICATOR_DIRECTIONS: ReadonlyArray<IndicatorDirection> = ["used", "remaining"];
 const PACE_PRECISIONS: ReadonlyArray<PacePrecision> = [1, 2];
+const CATALOG_VIEWS: ReadonlyArray<CatalogView> = ["table", "rows"];
+const PANEL_METRICS: ReadonlyArray<PanelMetric> = ["requests", "cost"];
+const PANEL_RANGES: ReadonlyArray<PanelRange> = ["today", "7d", "30d"];
+const POPOVER_RANGES: ReadonlyArray<UsageRange> = ["today", "24h", "7d", "30d"];
+const PANEL_TABS: ReadonlyArray<PanelTab> = ["usage", "models"];
+const RANGE_LABELS: Record<UsageRange, MessageKey> = {
+  today: "range.today",
+  "24h": "range.24h",
+  "7d": "range.7d",
+  "30d": "range.30d",
+};
 
 function refreshOptions(current: number): Array<number> {
   const list: Array<number> = [...REFRESH_OPTIONS];
@@ -25,7 +42,7 @@ function refreshOptions(current: number): Array<number> {
 }
 
 function controlRow(node: UiNode): UiNode {
-  return ui.row({ justify: "end", w: "full" }, [node]);
+  return ui.row({ justify: "end", h: "full", w: "full", grow: 1 }, [node]);
 }
 
 export function renderSettings(view: View, app: AppContext): UiNode | null {
@@ -34,35 +51,60 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
   if (!snapshot) {
     const error = app.loadError();
     if (error) {
-      return ui.row({ align: "center", gap: SIZE.default, pad: SIZE.xl }, [
-        ui.icon("circle-exclamation", { size: TEXTSIZE.xl, tone: "warning" }),
-        ui.text(error, { size: TEXTSIZE.default, color: "text-weak", grow: 1 }),
-        ui.button({
-          key: "ockq:settings-retry",
-          text: t("error.retry"),
-          variant: "neutral",
-          size: "small",
-          onPress: () => app.refresh(),
-        }),
-      ]);
+      return ui.col(
+        {
+          align: "center",
+          justify: "center",
+          gap: SIZE.default,
+          pad: SIZE.xl,
+          w: "full",
+          fill: "surface-1",
+          radius: SIZE.default,
+          minH: 120,
+        },
+        [
+          ui.icon("circle-exclamation", { color: "status-danger", size: TEXTSIZE["4xl"] }),
+          ui.text(error, { size: TEXTSIZE.default, color: "status-danger" }),
+          ui.button({
+            key: "ockq:settings-retry",
+            text: t("error.retry"),
+            size: "small",
+            mt: SIZE.default,
+            onPress: () => app.refresh(),
+          }),
+        ],
+      );
     }
-    return ui.row({ align: "center", gap: SIZE.default, pad: SIZE.xl }, [
-      ui.loader(),
-      ui.text(t("loading"), { size: TEXTSIZE.default, color: "text-weak" }),
-    ]);
+    return ui.col(
+      {
+        align: "center",
+        justify: "center",
+        gap: SIZE.default,
+        pad: SIZE.xl,
+        w: "full",
+        fill: "surface-1",
+        radius: SIZE.default,
+        minH: 120,
+      },
+      [ui.loader(), ui.text(t("loading"), { size: TEXTSIZE.default, color: "text-weak" })],
+    );
   }
   const settings = snapshot.settings;
+  const apiKeyDraft = app.apiKeyEditor.Text().trim();
 
   const saveKey = view.Handler(async () => {
     const value = app.apiKeyEditor.Text().trim();
-    if (!value) return;
+    if (!value) {
+      app.toast.Error(t("settings.apiKey.title"), t("settings.apiKey.required"));
+      return;
+    }
     const saved = await app.saveSettings({ apiKey: value }, "toast.apiKeySaved");
     if (saved) app.apiKeyEditor.SetText("");
   });
 
   const clearKey = view.Handler(async () => {
     const confirmed = await app.dialog.ConfirmAsync({
-      title: t("settings.apiKey.clear"),
+      title: t("settings.apiKey.clearConfirmTitle"),
       body: t("settings.apiKey.clearConfirm"),
       confirmLabel: t("settings.apiKey.clear"),
       cancelLabel: t("catalog.cancel"),
@@ -71,7 +113,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
     if (confirmed) await app.saveSettings({ clearApiKey: true }, "toast.apiKeyCleared");
   });
 
-  const apiKeyControl = ui.col({ gap: SIZE.sm, w: 260, align: "end" }, [
+  const apiKeyControl = ui.col({ gap: SIZE.default, align: "end", w: "full" }, [
     ui.field({
       key: "ockq:settings-api-key",
       editor: app.apiKeyEditor,
@@ -92,13 +134,6 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
           color: settings.hasApiKey ? "text-weaker" : "status-warning",
         },
       ),
-      ui.button({
-        key: "ockq:settings-api-key-save",
-        text: t("settings.apiKey.save"),
-        variant: "primary",
-        size: "small",
-        onPress: saveKey,
-      }),
       ...(settings.hasApiKey
         ? [
             ui.button({
@@ -110,6 +145,14 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
             }),
           ]
         : []),
+      ui.button({
+        key: "ockq:settings-api-key-save",
+        text: settings.hasApiKey ? t("settings.apiKey.update") : t("settings.apiKey.save"),
+        variant: "primary",
+        size: "small",
+        disabled: apiKeyDraft.length === 0,
+        onPress: saveKey,
+      }),
     ]),
   ]);
 
@@ -121,7 +164,6 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
       { value: "id", label: "Bahasa Indonesia" },
     ],
     label: t("settings.language.title"),
-    w: 180,
     onChange: view.Handler(async (event) => {
       const next = readOption(event.value, LANGUAGES);
       if (!next || next === settings.language) return;
@@ -138,7 +180,6 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
       { value: "IDR", label: "IDR" },
     ],
     label: t("settings.currency.title"),
-    w: 150,
     onChange: view.Handler(async (event) => {
       const next = readOption(event.value, CURRENCIES);
       if (!next || next === settings.currency) return;
@@ -174,7 +215,6 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
       { value: "used", label: t("settings.indicatorDirection.used") },
     ],
     label: t("settings.indicatorDirection.title"),
-    w: 190,
     onChange: view.Handler(async (event) => {
       const next = readOption(event.value, INDICATOR_DIRECTIONS);
       if (!next || next === settings.indicatorDirection) return;
@@ -190,7 +230,6 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
       { value: "2", label: t("settings.pacePrecision.two") },
     ],
     label: t("settings.pacePrecision.title"),
-    w: 150,
     onChange: view.Handler(async (event) => {
       const parsed = Number(event.value);
       const next = PACE_PRECISIONS.find((value) => value === parsed);
@@ -207,11 +246,79 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
       label: t("settings.refresh.seconds", { count: seconds }),
     })),
     label: t("settings.refresh.title"),
-    w: 130,
     onChange: view.Handler(async (event) => {
       const seconds = Number(event.value);
       if (!Number.isFinite(seconds) || seconds === settings.refreshSeconds) return;
       await app.saveSettings({ refreshSeconds: seconds }, "settings.saved");
+    }),
+  });
+
+  const catalogViewSelect = ui.select({
+    key: "ockq:settings-default-catalog-view",
+    value: settings.defaultCatalogView,
+    options: CATALOG_VIEWS.map((value) => ({
+      value,
+      label: t(value === "table" ? "catalog.view.table" : "catalog.view.rows"),
+    })),
+    label: t("settings.defaultCatalogView.title"),
+    onChange: view.Handler(async (event) => {
+      const next = readOption(event.value, CATALOG_VIEWS);
+      if (!next || next === settings.defaultCatalogView) return;
+      await app.saveSettings({ defaultCatalogView: next }, "settings.saved");
+    }),
+  });
+
+  const panelMetricSelect = ui.select({
+    key: "ockq:settings-default-panel-metric",
+    value: settings.defaultPanelMetric,
+    options: PANEL_METRICS.map((value) => ({
+      value,
+      label: t(value === "requests" ? "panel.metric.requests" : "panel.metric.cost"),
+    })),
+    label: t("settings.defaultPanelMetric.title"),
+    onChange: view.Handler(async (event) => {
+      const next = readOption(event.value, PANEL_METRICS);
+      if (!next || next === settings.defaultPanelMetric) return;
+      await app.saveSettings({ defaultPanelMetric: next }, "settings.saved");
+    }),
+  });
+
+  const panelRangeSelect = ui.select({
+    key: "ockq:settings-default-panel-range",
+    value: settings.defaultPanelRange,
+    options: PANEL_RANGES.map((value) => ({ value, label: t(RANGE_LABELS[value]) })),
+    label: t("settings.defaultPanelRange.title"),
+    onChange: view.Handler(async (event) => {
+      const next = readOption(event.value, PANEL_RANGES);
+      if (!next || next === settings.defaultPanelRange) return;
+      await app.saveSettings({ defaultPanelRange: next }, "settings.saved");
+    }),
+  });
+
+  const popoverRangeSelect = ui.select({
+    key: "ockq:settings-default-popover-range",
+    value: settings.defaultPopoverRange,
+    options: POPOVER_RANGES.map((value) => ({ value, label: t(RANGE_LABELS[value]) })),
+    label: t("settings.defaultPopoverRange.title"),
+    onChange: view.Handler(async (event) => {
+      const next = readOption(event.value, POPOVER_RANGES);
+      if (!next || next === settings.defaultPopoverRange) return;
+      await app.saveSettings({ defaultPopoverRange: next }, "settings.saved");
+    }),
+  });
+
+  const panelTabSelect = ui.select({
+    key: "ockq:settings-default-panel-tab",
+    value: settings.defaultPanelTab,
+    options: PANEL_TABS.map((value) => ({
+      value,
+      label: t(value === "usage" ? "panel.tab.usage" : "panel.tab.models"),
+    })),
+    label: t("settings.defaultPanelTab.title"),
+    onChange: view.Handler(async (event) => {
+      const next = readOption(event.value, PANEL_TABS);
+      if (!next || next === settings.defaultPanelTab) return;
+      await app.saveSettings({ defaultPanelTab: next }, "settings.saved");
     }),
   });
 
@@ -227,7 +334,18 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
     }),
   });
 
-  const rows: UiNode[] = [
+  const dashboardButton = ui.button({
+    key: "ockq:settings-api-key-dashboard",
+    text: t("settings.apiKey.linkButton"),
+    icon: "arrow-up-right",
+    variant: "neutral",
+    size: "small",
+    onPress: () => {
+      app.system.OpenExternal("https://kenari.id/keys");
+    },
+  });
+
+  const accountRows: UiNode[] = [
     ui.settingsRow(
       {
         id: "api-key",
@@ -238,11 +356,22 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
     ),
     ui.settingsRow(
       {
+        id: "api-key-dashboard",
+        title: t("settings.apiKey.linkTitle"),
+        description: t("settings.apiKey.linkDesc"),
+      },
+      controlRow(dashboardButton),
+    ),
+  ];
+
+  const displayRows: UiNode[] = [
+    ui.settingsRow(
+      {
         id: "language",
         title: t("settings.language.title"),
         description: t("settings.language.desc"),
       },
-      controlRow(controlBox([languageSelect])),
+      controlRow(languageSelect),
     ),
     ui.settingsRow(
       {
@@ -250,7 +379,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
         title: t("settings.currency.title"),
         description: currencyDescription,
       },
-      controlRow(controlBox([currencySelect])),
+      controlRow(currencySelect),
     ),
     ui.settingsRow(
       {
@@ -258,7 +387,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
         title: t("settings.indicator.title"),
         description: t("settings.indicator.desc"),
       },
-      controlRow(controlBox([indicatorSelect])),
+      controlRow(indicatorSelect),
     ),
     ui.settingsRow(
       {
@@ -266,7 +395,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
         title: t("settings.indicatorDirection.title"),
         description: t("settings.indicatorDirection.desc"),
       },
-      controlRow(controlBox([indicatorDirectionSelect])),
+      controlRow(indicatorDirectionSelect),
     ),
     ui.settingsRow(
       {
@@ -274,15 +403,61 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
         title: t("settings.pacePrecision.title"),
         description: t("settings.pacePrecision.desc"),
       },
-      controlRow(controlBox([pacePrecisionSelect])),
+      controlRow(pacePrecisionSelect),
     ),
+  ];
+
+  const viewsRows: UiNode[] = [
+    ui.settingsRow(
+      {
+        id: "default-catalog-view",
+        title: t("settings.defaultCatalogView.title"),
+        description: t("settings.defaultCatalogView.desc"),
+      },
+      controlRow(catalogViewSelect),
+    ),
+    ui.settingsRow(
+      {
+        id: "default-panel-metric",
+        title: t("settings.defaultPanelMetric.title"),
+        description: t("settings.defaultPanelMetric.desc"),
+      },
+      controlRow(panelMetricSelect),
+    ),
+    ui.settingsRow(
+      {
+        id: "default-panel-range",
+        title: t("settings.defaultPanelRange.title"),
+        description: t("settings.defaultPanelRange.desc"),
+      },
+      controlRow(panelRangeSelect),
+    ),
+    ui.settingsRow(
+      {
+        id: "default-popover-range",
+        title: t("settings.defaultPopoverRange.title"),
+        description: t("settings.defaultPopoverRange.desc"),
+      },
+      controlRow(popoverRangeSelect),
+    ),
+    ui.settingsRow(
+      {
+        id: "default-panel-tab",
+        title: t("settings.defaultPanelTab.title"),
+        description: t("settings.defaultPanelTab.desc"),
+      },
+      controlRow(panelTabSelect),
+    ),
+  ];
+
+  const syncRows: UiNode[] = [
     ui.settingsRow(
       {
         id: "refresh",
         title: t("settings.refresh.title"),
         description: t("settings.refresh.desc"),
       },
-      controlRow(controlBox([refreshSelect])),
+      controlRow(refreshSelect),
     ),
     ui.settingsRow(
       { id: "models", title: t("settings.sync.title"), description: t("settings.sync.desc") },
@@ -290,5 +465,22 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
     ),
   ];
 
-  return ui.col({ gap: SIZE.lg, w: "full", maxW: 820 }, [ui.settingsList({ w: "full" }, rows)]);
+  return ui.col({ gap: SIZE.xl, w: "full" }, [
+    ui.col({ gap: SIZE.default, w: "full" }, [
+      sectionTitle(t("settings.group.account")),
+      ui.settingsList({ w: "full" }, accountRows),
+    ]),
+    ui.col({ gap: SIZE.default, w: "full" }, [
+      sectionTitle(t("settings.group.display")),
+      ui.settingsList({ w: "full" }, displayRows),
+    ]),
+    ui.col({ gap: SIZE.default, w: "full" }, [
+      sectionTitle(t("settings.group.views")),
+      ui.settingsList({ w: "full" }, viewsRows),
+    ]),
+    ui.col({ gap: SIZE.default, w: "full" }, [
+      sectionTitle(t("settings.group.sync")),
+      ui.settingsList({ w: "full" }, syncRows),
+    ]),
+  ]);
 }

@@ -1,27 +1,29 @@
 import { formatElapsedSince, formatMoney, resolveCurrency } from "./format";
 import { type MessageKey, translate } from "./i18n";
 import type {
+  CatalogView,
   CurrencyCode,
   CurrencyPreference,
   IndicatorDirection,
   IndicatorStyle,
   Language,
   PacePrecision,
+  PanelMetric,
+  PanelRange,
+  PanelTab,
   PublicSettings,
   SnapshotPayload,
   UsageRange,
 } from "./types";
 
-export type PanelRange = "today" | "7d" | "30d";
-export type PanelMetric = "requests" | "cost";
+export type { CatalogView, PanelMetric, PanelRange, PanelTab } from "./types";
+
 export type CatalogColumn = "rank" | "model" | "input" | "output" | "context" | "promo";
 export type CatalogSortDir = "asc" | "desc";
 export interface CatalogSort {
   readonly column: CatalogColumn;
   readonly direction: CatalogSortDir;
 }
-export type PanelTab = "usage" | "models";
-export type CatalogView = "table" | "rows";
 export type MascotState = "idle" | "thinking" | "working" | "error" | "done" | "analyzing";
 
 export interface UiState {
@@ -46,6 +48,11 @@ export interface SettingsPatchInput {
   indicatorDirection?: IndicatorDirection;
   pacePrecision?: PacePrecision;
   refreshSeconds?: number;
+  defaultCatalogView?: CatalogView;
+  defaultPanelMetric?: PanelMetric;
+  defaultPanelRange?: PanelRange;
+  defaultPopoverRange?: UsageRange;
+  defaultPanelTab?: PanelTab;
 }
 
 export interface AppContext {
@@ -136,6 +143,41 @@ function readSettingsPayload(json: unknown): PublicSettings | undefined {
     return undefined;
   }
   if (!("refreshSeconds" in value) || typeof value.refreshSeconds !== "number") return undefined;
+  if (
+    !("defaultCatalogView" in value) ||
+    (value.defaultCatalogView !== "table" && value.defaultCatalogView !== "rows")
+  ) {
+    return undefined;
+  }
+  if (
+    !("defaultPanelMetric" in value) ||
+    (value.defaultPanelMetric !== "requests" && value.defaultPanelMetric !== "cost")
+  ) {
+    return undefined;
+  }
+  if (
+    !("defaultPanelRange" in value) ||
+    (value.defaultPanelRange !== "today" &&
+      value.defaultPanelRange !== "7d" &&
+      value.defaultPanelRange !== "30d")
+  ) {
+    return undefined;
+  }
+  if (
+    !("defaultPopoverRange" in value) ||
+    (value.defaultPopoverRange !== "today" &&
+      value.defaultPopoverRange !== "24h" &&
+      value.defaultPopoverRange !== "7d" &&
+      value.defaultPopoverRange !== "30d")
+  ) {
+    return undefined;
+  }
+  if (
+    !("defaultPanelTab" in value) ||
+    (value.defaultPanelTab !== "usage" && value.defaultPanelTab !== "models")
+  ) {
+    return undefined;
+  }
   return value as PublicSettings;
 }
 
@@ -170,6 +212,7 @@ export function createState(ctx: WindowContext): AppState {
   let refreshQueued = false;
   let updatingModels = false;
   let manualRefreshing = false;
+  let defaultsApplied = false;
 
   const uiState: UiState = {
     popoverRange: "24h",
@@ -177,7 +220,7 @@ export function createState(ctx: WindowContext): AppState {
     panelMetric: "requests",
     panelTab: "usage",
     catalogSort: { column: "rank", direction: "asc" },
-    catalogView: "table",
+    catalogView: "rows",
     expandedModels: false,
     mascotState: "idle",
     mascotVariant: 0,
@@ -258,6 +301,14 @@ export function createState(ctx: WindowContext): AppState {
       if (payload !== undefined) {
         snapshot = payload;
         loadError = undefined;
+        if (!defaultsApplied) {
+          defaultsApplied = true;
+          uiState.popoverRange = payload.settings.defaultPopoverRange;
+          uiState.panelRange = payload.settings.defaultPanelRange;
+          uiState.panelMetric = payload.settings.defaultPanelMetric;
+          uiState.panelTab = payload.settings.defaultPanelTab;
+          uiState.catalogView = payload.settings.defaultCatalogView;
+        }
       } else if (res.ok) {
         loadError = "Unexpected snapshot payload";
       } else {
@@ -308,6 +359,13 @@ export function createState(ctx: WindowContext): AppState {
         Toast.Error(t("settings.failed"), res.error ?? `HTTP ${res.status}`);
         return undefined;
       }
+      if (patch.defaultPopoverRange !== undefined) {
+        uiState.popoverRange = saved.defaultPopoverRange;
+      }
+      if (patch.defaultPanelRange !== undefined) uiState.panelRange = saved.defaultPanelRange;
+      if (patch.defaultPanelMetric !== undefined) uiState.panelMetric = saved.defaultPanelMetric;
+      if (patch.defaultPanelTab !== undefined) uiState.panelTab = saved.defaultPanelTab;
+      if (patch.defaultCatalogView !== undefined) uiState.catalogView = saved.defaultCatalogView;
       if (successKey) Toast.Success(translate(saved.language, successKey));
       await refreshSnapshot();
       return saved;
