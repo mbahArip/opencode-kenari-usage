@@ -289,12 +289,6 @@ export function providerIcon(provider: string): IconName {
   return PROVIDER_ICONS[slug] ?? "providers";
 }
 
-export function splitModelKey(model: string): { provider: string; name: string } {
-  const slash = model.indexOf("/");
-  if (slash < 0) return { provider: "unknown", name: model };
-  return { provider: model.slice(0, slash), name: model.slice(slash + 1) };
-}
-
 export function promoText(
   app: AppContext,
   model: CatalogModel,

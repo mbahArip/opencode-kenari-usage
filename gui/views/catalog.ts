@@ -175,7 +175,11 @@ function modelListRow(app: AppContext, model: CatalogModel, isModelSelected: boo
           ...badges,
         ]),
         ui.text(
-          `${app.money(model.pricing.inputPerM)} in · ${app.money(model.pricing.outputPerM)} out · ${formatContext(model.contextLength)} ctx`,
+          app.t("catalog.pricingLine", {
+            input: app.money(model.pricing.inputPerM),
+            output: app.money(model.pricing.outputPerM),
+            context: formatContext(model.contextLength),
+          }),
           { size: TEXTSIZE.default, color: "text-weaker", truncate: true },
         ),
       ]),
@@ -387,7 +391,6 @@ export function renderCatalog(view: View, app: AppContext): UiNode {
               w: "full",
               pad: SIZE.sm,
             },
-
             visible.map((model) => modelListRow(app, model, model.id === selectedModelId)),
           ),
           ui.row(

@@ -384,7 +384,10 @@ export function createPoller(deps: PollerDeps): Poller {
 
   return {
     getData(): KenariData {
-      return { ...data, errors: [...errors.values()] };
+      const visible = [...errors.entries()]
+        .filter(([key]) => key !== "auth")
+        .map(([, message]) => message);
+      return { ...data, errors: visible };
     },
     async refreshNow(): Promise<void> {
       const current = now();

@@ -417,7 +417,7 @@ export function renderPopover(view: View, app: AppContext): UiNode {
           align: "center",
         },
         [
-          ui.text("Usage", {
+          ui.text(t("popover.usageTitle"), {
             size: TEXTSIZE.xl,
             weight: "semibold",
           }),
@@ -476,7 +476,7 @@ export function renderPopover(view: View, app: AppContext): UiNode {
           },
           [
             ui.col({ gap: SIZE["2xs"] }, [
-              ui.text("Quota", {
+              ui.text(t("popover.quotaTitle"), {
                 size: TEXTSIZE.xl,
                 weight: "semibold",
               }),

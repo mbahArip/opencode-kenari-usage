@@ -133,7 +133,11 @@ function modelRow(
           ],
         ),
         ui.text(
-          `${formatTokens(entry.input)} in · ${formatTokens(entry.output)} out · ${formatTokens(entry.cache)} cache`,
+          app.t("panel.tokens", {
+            input: formatTokens(entry.input),
+            output: formatTokens(entry.output),
+            cache: formatTokens(entry.cache),
+          }),
           { size: TEXTSIZE.default, color: "text-weaker", truncate: true },
         ),
       ]),
@@ -246,7 +250,11 @@ function chartBlock(
         key: `ockq:panel-chart-${range}-${metric}`,
         mt: SIZE.xl,
         kind: "bar",
-        labels: series.map((point) => point.label),
+        labels: series.map((point) =>
+          range !== "today" && point.at !== undefined
+            ? app.i18n.Date(point.at, "monthDay")
+            : point.label,
+        ),
         series: [
           {
             name: app.t(METRIC_KEYS[metric]),

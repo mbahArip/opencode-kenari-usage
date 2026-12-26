@@ -1,80 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  baselineFromSeries,
-  chartBucket,
-  colorForModel,
-  formatResetDuration,
-  formatRupiah,
-  formatTokens,
-  kenariFailed,
-  paceDetail,
-  providerDisplayName,
-  quotaColor,
-  quotaTone,
-  resetRelative,
-  sharePercent,
-  sliceTotals,
-  splitModelKey,
-  updatedAgo,
-  weekdayProfile,
-} from "../lib/view.js";
-import type { KenariPlan, UsageBlock } from "../types/snapshot.js";
-
-describe("formatResetDuration", () => {
-  const now = Date.parse("2026-11-24T00:00:00Z");
-  test("hours and minutes", () => {
-    expect(formatResetDuration("2026-11-24T02:14:00Z", now)).toBe("2 hours 14 minutes");
-    expect(formatResetDuration("2026-11-24T01:15:30Z", now)).toBe("1 hour 15 minutes");
-    expect(formatResetDuration("2026-11-24T03:00:00Z", now)).toBe("3 hours");
-  });
-  test("minutes and seconds", () => {
-    expect(formatResetDuration("2026-11-24T00:15:30Z", now)).toBe("15 minutes 30 seconds");
-    expect(formatResetDuration("2026-11-24T00:02:00Z", now)).toBe("2 minutes");
-    expect(formatResetDuration("2026-11-24T00:01:05Z", now)).toBe("1 minute 5 seconds");
-    expect(formatResetDuration("2026-11-24T00:00:45Z", now)).toBe("45 seconds");
-  });
-  test("days drop minutes", () => {
-    expect(formatResetDuration("2026-11-27T03:00:00Z", now)).toBe("3 days 3 hours");
-    expect(formatResetDuration("2026-11-24T00:00:00.500Z", now)).toBe("now");
-  });
-  test("past and missing resets", () => {
-    expect(formatResetDuration("2026-11-23T23:59:00Z", now)).toBe("now");
-    expect(formatResetDuration(undefined, now)).toBeUndefined();
-    expect(formatResetDuration("not-a-date", now)).toBeUndefined();
-  });
-});
-
-describe("quotaColor", () => {
-  test("threshold boundaries", () => {
-    expect(quotaColor(undefined)).toBeUndefined();
-    expect(quotaColor(0.59)).toBe("#34d399");
-    expect(quotaColor(0.6)).toBe("#facc15");
-    expect(quotaColor(0.74)).toBe("#facc15");
-    expect(quotaColor(0.75)).toBe("#fb923c");
-    expect(quotaColor(0.89)).toBe("#fb923c");
-    expect(quotaColor(0.9)).toBe("#f87171");
-    expect(quotaColor(1)).toBe("#f87171");
-  });
-  test("clamps out-of-range fractions", () => {
-    expect(quotaColor(-0.5)).toBe("#34d399");
-    expect(quotaColor(2)).toBe("#f87171");
-  });
-});
-
-describe("chartBucket", () => {
-  test("rounds to whole percents", () => {
-    expect(chartBucket(undefined)).toBeUndefined();
-    expect(chartBucket(0)).toBe(0);
-    expect(chartBucket(0.03)).toBe(3);
-    expect(chartBucket(0.24)).toBe(24);
-    expect(chartBucket(0.97)).toBe(97);
-    expect(chartBucket(1)).toBe(100);
-  });
-  test("clamps out-of-range fractions", () => {
-    expect(chartBucket(-1)).toBe(0);
-    expect(chartBucket(1.5)).toBe(100);
-  });
-});
+import { baselineFromSeries, paceDetail, quotaTone, weekdayProfile } from "../lib/view.js";
 
 describe("quotaTone", () => {
   test("three tones at the pill thresholds", () => {
@@ -84,29 +9,6 @@ describe("quotaTone", () => {
     expect(quotaTone(0.89)).toBe("warning");
     expect(quotaTone(0.9)).toBe("danger");
     expect(quotaTone(1.4)).toBe("danger");
-  });
-});
-
-describe("kenariFailed", () => {
-  const block: UsageBlock = {
-    requests: 1,
-    input: 1,
-    tokens: 1,
-    cached: 0,
-    costRp: 0,
-    catalogRp: 0,
-    byModel: [],
-  };
-  const plan: KenariPlan = { windows: {} };
-  test("only when error and every block is missing", () => {
-    expect(kenariFailed(undefined)).toBe(false);
-    expect(kenariFailed({})).toBe(false);
-    expect(kenariFailed({ error: "HTTP 401" })).toBe(true);
-    expect(kenariFailed({ error: "HTTP 401", plan })).toBe(false);
-    expect(kenariFailed({ error: "HTTP 401", usage: { "24h": block } })).toBe(false);
-    expect(
-      kenariFailed({ error: "HTTP 401", balance: { balanceRp: 0, availableRp: 0, reservedRp: 0 } }),
-    ).toBe(false);
   });
 });
 
@@ -134,27 +36,22 @@ describe("paceDetail", () => {
     expect(detail?.usedPct).toBe(20);
     expect(detail?.elapsedPct).toBe(50);
     expect(detail?.projectedPct).toBe(40);
-    expect(detail?.runOutBeforeReset).toBeUndefined();
     expect(paceDetail(make(0), WEEK, { now })?.projectedPct).toBe(0);
     expect(paceDetail(make(0), WEEK, { now })?.status).toBe("on-track");
   });
 
-  test("keeps the percentage above the pace line and reports the run-out", () => {
+  test("keeps the percentage above the pace line", () => {
     const detail = paceDetail(make(0.8), WEEK, { now });
     expect(detail?.status).toBe("will-exceed");
     expect(detail?.projectedPct).toBe(160);
-    expect(detail?.runOutIn).toBe("21 hours");
-    expect(detail?.runOutBeforeReset).toBe("2 days 15 hours");
   });
 
-  test("run-out counts from the observation, not from now", () => {
+  test("projection counts from the observation, not from now", () => {
     const start = Date.parse(week.resetsAt) - WEEK;
     const observedAt = start + 3 * DAY;
     const detail = paceDetail(make(0.8), WEEK, { now, observedAt, staleAfterMs: 2 * DAY });
     // 0.8 of budget spent 3 days into the week: exhausted 3.75 days in.
     expect(detail?.projectedPct).toBe(187);
-    expect(detail?.runOutIn).toBe("6 hours");
-    expect(detail?.runOutBeforeReset).toBe("3 days 6 hours");
   });
 
   test("tolerance band around the pace line", () => {
@@ -380,25 +277,7 @@ describe("paceDetail", () => {
       expect(inflated?.projectedRange?.highPct).toBe(50);
     });
 
-    test("run-out range carries both bounds", () => {
-      const points = hourly(
-        Array.from({ length: 24 }, () => 2),
-        now - HOUR,
-      );
-      const detail = paceDetail(make(0.8), WEEK, {
-        now,
-        recent: { points, bucketMs: HOUR, lookback: 24 },
-        baseline,
-      });
-      // Double activity exhausts in 0.4375d, the window rate in 0.875d; both
-      // leads over the 3.5d reset are reported.
-      expect(detail?.runOutRange).toEqual({
-        earliestBeforeReset: "3 days 1 hour",
-        latestBeforeReset: "2 days 15 hours",
-      });
-    });
-
-    test("run-out range omits the latest bound when the slow rate stays under budget", () => {
+    test("slow recent activity keeps the low bound under budget", () => {
       const points = hourly(
         Array.from({ length: 24 }, () => 0.2),
         now - HOUR,
@@ -410,18 +289,6 @@ describe("paceDetail", () => {
       });
       // A fifth of the window rate projects 96%, so only the fast bound runs out.
       expect(detail?.projectedRange?.lowPct).toBe(96);
-      expect(detail?.runOutRange).toEqual({ earliestBeforeReset: "2 days 15 hours" });
-    });
-
-    test("omits the range but keeps the single run-out text without a recent rate", () => {
-      const points = hourly([100, 100], now - HOUR);
-      const detail = paceDetail(make(0.8), WEEK, {
-        now,
-        recent: { points, bucketMs: HOUR, lookback: 24 },
-        baseline,
-      });
-      expect(detail?.runOutRange).toBeUndefined();
-      expect(detail?.runOutBeforeReset).toBe("2 days 15 hours");
     });
 
     test("supports daily buckets for the monthly window", () => {
@@ -593,7 +460,6 @@ describe("paceDetail", () => {
     const detail = paceDetail(make(1), WEEK, { now });
     expect(detail?.status).toBe("limit-reached");
     expect(detail?.usedPct).toBe(100);
-    expect(detail?.resetsIn).toBe("3 days 12 hours");
   });
 
   test("window ended once the reset has passed", () => {
@@ -683,89 +549,5 @@ describe("weekdayProfile", () => {
     ];
     const profile = weekdayProfile(partial, observedAt);
     expect(profile?.[5]).toBeCloseTo(10 / (90 / 7), 5);
-  });
-});
-
-describe("resetRelative", () => {
-  test("future and past", () => {
-    const now = Date.parse("2026-11-24T00:00:00Z");
-    expect(resetRelative("2026-11-27T00:00:00Z", now)).toBe("in 3 days");
-    expect(resetRelative("2026-11-23T00:00:00Z", now)).toBe("yesterday");
-    expect(resetRelative(undefined, now)).toBeUndefined();
-  });
-});
-
-describe("formatTokens", () => {
-  test("units", () => {
-    expect(formatTokens(500)).toBe("500");
-    expect(formatTokens(1500)).toBe("1.5k");
-    expect(formatTokens(2_500_000)).toBe("2.5M");
-  });
-});
-
-describe("formatRupiah", () => {
-  test("whole rupiah with grouping", () => {
-    expect(formatRupiah(137_000)).toBe("Rp 137.000");
-    expect(formatRupiah(1_500_500)).toBe("Rp 1.500.500");
-  });
-});
-
-describe("colorForModel", () => {
-  test("longest prefix wins", () => {
-    expect(colorForModel("kenari/x", { "kenari/": "#abc" })).toBe("#abc");
-    expect(colorForModel("kenari/x", { "kenari/": "#abc", "kenari/x": "#def" })).toBe("#def");
-  });
-  test("stable hash fallback", () => {
-    expect(colorForModel("a/b", {})).toBe(colorForModel("a/b", {}));
-  });
-});
-
-describe("splitModelKey", () => {
-  test("provider/name", () => {
-    expect(splitModelKey("kenari/m1")).toEqual({ provider: "kenari", name: "m1" });
-    expect(splitModelKey("m1")).toEqual({ provider: "unknown", name: "m1" });
-  });
-});
-
-describe("updatedAgo", () => {
-  test("buckets", () => {
-    const now = Date.parse("2026-11-24T01:00:00Z");
-    expect(updatedAgo(now - 30_000, now)).toBe("updated just now");
-    expect(updatedAgo(now - 5 * 60_000, now)).toBe("updated 5m ago");
-    expect(updatedAgo(undefined, now)).toBe("");
-  });
-});
-
-describe("providerDisplayName", () => {
-  test("exact then case-insensitive then raw", () => {
-    expect(providerDisplayName("kenari", { kenari: "Kenari" })).toBe("Kenari");
-    expect(providerDisplayName("Kenari", { kenari: "Kenari" })).toBe("Kenari");
-    expect(providerDisplayName("other", { kenari: "Kenari" })).toBe("other");
-  });
-});
-
-describe("sharePercent", () => {
-  test("clamps", () => {
-    expect(sharePercent(50, 200)).toBe(25);
-    expect(sharePercent(5, 0)).toBe(0);
-    expect(sharePercent(300, 100)).toBe(100);
-  });
-});
-
-describe("sliceTotals", () => {
-  test("cache share", () => {
-    const slice = {
-      sessions: 1,
-      cost: 1,
-      tokens: 100,
-      input: 60,
-      output: 30,
-      reasoning: 10,
-      cache: 50,
-      byModel: {},
-    };
-    const totals = sliceTotals(slice as never);
-    expect(totals.cacheShare).toBe(50);
-    expect(totals.input).toBe(60);
   });
 });

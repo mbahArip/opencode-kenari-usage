@@ -8,7 +8,6 @@ import type {
   KenariBalance,
   KenariCoupon,
   KenariPlan,
-  KenariView,
   QuotaWindow,
   ReasoningOption,
   UsageBlock,
@@ -28,24 +27,8 @@ const BASE = `${ORIGIN}/v1`;
 const MICRO = 1_000_000;
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
-const RANGES: ReadonlyArray<UsageRange> = ["today", "24h", "7d", "30d"];
 const LOG_PAGE_SIZE = 200;
 const LOG_MAX_PAGES = 10;
-const MODEL_CACHE_MS = 3_600_000;
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-] as const;
 
 export class KenariError extends Error {
   readonly status: number;
@@ -59,24 +42,10 @@ export class KenariError extends Error {
   }
 }
 
-type Attempt<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: string };
-
 interface LogRow {
   readonly at: number;
   readonly costRp: number;
   readonly catalogRp: number;
-}
-
-let modelNameCache: { readonly at: number; readonly names: Record<string, string> } | undefined;
-
-async function attempt<T>(label: string, run: () => Promise<T>): Promise<Attempt<T>> {
-  try {
-    return { ok: true, value: await run() };
-  } catch (err) {
-    return { ok: false, error: `${label}: ${err instanceof Error ? err.message : String(err)}` };
-  }
 }
 
 function retryAfterFromHeader(headers: Headers): number | undefined {
@@ -126,12 +95,11 @@ function readWindow(entry: unknown): QuotaWindow | undefined {
   };
 }
 
-const WEEKLY_RESET_REASONS: ReadonlyArray<WeeklyResetReason> = [
-  "used",
-  "week_unused",
-  "month_exhausted",
-  "not_eligible",
-];
+const WEEKLY_RESET_REASONS = ["used", "week_unused", "month_exhausted", "not_eligible"] as const;
+
+function isWeeklyResetReason(value: unknown): value is WeeklyResetReason {
+  return WEEKLY_RESET_REASONS.some((reason) => reason === value);
+}
 
 function readWeeklyReset(entry: unknown): WeeklyResetStatus | undefined {
   if (entry === null || entry === undefined || typeof entry !== "object") return undefined;
@@ -141,9 +109,7 @@ function readWeeklyReset(entry: unknown): WeeklyResetStatus | undefined {
   return {
     available,
     refillRp: toNumber(getPath(entry, "refill_rp")) ?? 0,
-    ...(reason === undefined || (WEEKLY_RESET_REASONS as ReadonlyArray<string>).includes(reason)
-      ? { reason: reason as WeeklyResetReason | undefined }
-      : {}),
+    ...(reason !== undefined && isWeeklyResetReason(reason) ? { reason } : {}),
   };
 }
 
@@ -226,13 +192,6 @@ function readUsage(body: unknown): UsageBlock | undefined {
   };
 }
 
-function dayLabel(date: string): string {
-  const month = MONTHS[Number(date.slice(5, 7)) - 1];
-  const day = Number(date.slice(8, 10));
-  if (!month || !Number.isFinite(day)) return date;
-  return `${month} ${day}`;
-}
-
 function startOfUtcDay(ms: number): number {
   return Math.floor(ms / DAY_MS) * DAY_MS;
 }
@@ -246,7 +205,7 @@ function readDailySeries(body: unknown): ReadonlyArray<UsagePoint> {
     const timestamp = Date.parse(`${date}T00:00:00Z`);
     return [
       {
-        label: dayLabel(date),
+        label: date,
         at: Number.isFinite(timestamp) ? timestamp : undefined,
         requests: toNumber(getPath(row, "requests")) ?? 0,
         costRp: (toNumber(getPath(row, "cost_micro_idr")) ?? 0) / MICRO,
@@ -365,24 +324,6 @@ async function fetchUsageTotals(
   const end = Math.floor(endMs / 1000);
   const body = await getJson(`${BASE}/usage?start=${start}&end=${end}`, apiKey, signal, "low");
   return readUsage(body);
-}
-
-async function fetchModelNames(
-  apiKey: string,
-  signal?: AbortSignal,
-): Promise<Record<string, string>> {
-  if (modelNameCache && Date.now() - modelNameCache.at < MODEL_CACHE_MS)
-    return modelNameCache.names;
-  const body = await getJson(`${BASE}/models`, apiKey, signal, "low");
-  const rows = getPath(body, "data");
-  if (!Array.isArray(rows)) throw new Error("no data");
-  const names = rows.reduce<Record<string, string>>((map, row) => {
-    const id = toStringValue(getPath(row, "id"));
-    if (id) map[id] = toStringValue(getPath(row, "name")) ?? id;
-    return map;
-  }, {});
-  modelNameCache = { at: Date.now(), names };
-  return names;
 }
 
 // ── Individual resource fetchers (used by the tiered poller) ─────────────────
@@ -619,56 +560,4 @@ export async function fetchCatalog(signal?: AbortSignal): Promise<CatalogData> {
     getPublicJson(`${ORIGIN}/api/public/pricing`, signal),
   ]);
   return parseCatalog(modelsBody, pricingBody);
-}
-
-// ── One-shot composition (kept for tests and one-off snapshots) ──────────────
-
-export async function fetchKenari(
-  config: { readonly apiKey: string },
-  signal?: AbortSignal,
-): Promise<KenariView> {
-  if (!config.apiKey) return { error: "kenari apiKey is empty (set KENARI_API_KEY)" };
-  const apiKey = config.apiKey;
-  const [quota, balance, daily7, daily30, log, models, ...usages] = await Promise.all([
-    attempt("quota", () => getJson(`${BASE}/account/quota`, apiKey, signal)),
-    attempt("balance", () => getJson(`${BASE}/account/balance`, apiKey, signal)),
-    attempt("usage daily 7d", () => getJson(`${BASE}/usage/daily?range=7d`, apiKey, signal)),
-    attempt("usage daily 30d", () => getJson(`${BASE}/usage/daily?range=30d`, apiKey, signal)),
-    attempt("usage log", () => fetchLogRows(apiKey, signal)),
-    attempt("models", () => fetchModelNames(apiKey, signal)),
-    ...RANGES.map((range) =>
-      attempt(`usage ${range}`, () => getJson(`${BASE}/usage?range=${range}`, apiKey, signal)),
-    ),
-  ]);
-
-  const results = [quota, balance, daily7, daily30, log, models, ...usages];
-  const errors = results.flatMap((result) => (result.ok ? [] : [result.error]));
-
-  const usage: Partial<Record<UsageRange, UsageBlock>> = {};
-  RANGES.forEach((range, index) => {
-    const result = usages[index];
-    if (!result?.ok) return;
-    const block = readUsage(result.value);
-    if (block) usage[range] = block;
-  });
-
-  const now = Date.now();
-  const series: Partial<Record<UsageRange, ReadonlyArray<UsagePoint>>> = {};
-  if (log.ok) {
-    const hourly = buildHourlySeries(log.value, now);
-    series["24h"] = hourly["24h"];
-    series.today = hourly.today;
-  }
-  if (daily7.ok) series["7d"] = readDailySeries(daily7.value);
-  if (daily30.ok) series["30d"] = readDailySeries(daily30.value);
-
-  return {
-    plan: quota.ok ? readPlan(quota.value) : undefined,
-    coupon: quota.ok ? readCoupon(quota.value) : undefined,
-    balance: balance.ok ? readBalance(balance.value) : undefined,
-    usage,
-    series,
-    modelNames: models.ok ? models.value : undefined,
-    error: errors.length > 0 ? errors.join("; ") : undefined,
-  };
 }

@@ -105,25 +105,7 @@ function rpcOutput(json: unknown): unknown {
   return json;
 }
 
-function readSnapshotPayload(json: unknown): SnapshotPayload | undefined {
-  const value = rpcOutput(json);
-  if (typeof value !== "object" || value === null) return undefined;
-  if (!("settings" in value)) return undefined;
-  const settings = value.settings;
-  if (typeof settings !== "object" || settings === null) return undefined;
-  if (!("language" in settings) || (settings.language !== "en" && settings.language !== "id")) {
-    return undefined;
-  }
-  if (!("errors" in value) || !Array.isArray(value.errors)) return undefined;
-  if (!("usage" in value) || !("series" in value) || !("localUsage" in value)) return undefined;
-  if (!("catalog" in value) || !Array.isArray(value.catalog)) return undefined;
-  if (!("notifications" in value) || typeof value.notifications !== "object") return undefined;
-  if (value.notifications === null) return undefined;
-  return value as SnapshotPayload;
-}
-
-function readSettingsPayload(json: unknown): PublicSettings | undefined {
-  const value = rpcOutput(json);
+function readPublicSettings(value: unknown): PublicSettings | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   if (!("hasApiKey" in value) || typeof value.hasApiKey !== "boolean") return undefined;
   if (!("language" in value) || (value.language !== "en" && value.language !== "id")) {
@@ -179,6 +161,22 @@ function readSettingsPayload(json: unknown): PublicSettings | undefined {
     return undefined;
   }
   return value as PublicSettings;
+}
+
+function readSnapshotPayload(json: unknown): SnapshotPayload | undefined {
+  const value = rpcOutput(json);
+  if (typeof value !== "object" || value === null) return undefined;
+  if (!("settings" in value) || readPublicSettings(value.settings) === undefined) return undefined;
+  if (!("errors" in value) || !Array.isArray(value.errors)) return undefined;
+  if (!("usage" in value) || !("series" in value) || !("localUsage" in value)) return undefined;
+  if (!("catalog" in value) || !Array.isArray(value.catalog)) return undefined;
+  if (!("notifications" in value) || typeof value.notifications !== "object") return undefined;
+  if (value.notifications === null) return undefined;
+  return value as SnapshotPayload;
+}
+
+function readSettingsPayload(json: unknown): PublicSettings | undefined {
+  return readPublicSettings(rpcOutput(json));
 }
 
 function readModelCount(json: unknown): number | undefined {
@@ -310,9 +308,9 @@ export function createState(ctx: WindowContext): AppState {
           uiState.catalogView = payload.settings.defaultCatalogView;
         }
       } else if (res.ok) {
-        loadError = "Unexpected snapshot payload";
+        loadError = t("error.badPayload");
       } else {
-        loadError = res.error ?? `HTTP ${res.status}`;
+        loadError = res.error ?? t("error.http", { status: res.status });
       }
     } catch (err) {
       if (!disposed) loadError = err instanceof Error ? err.message : String(err);
@@ -334,7 +332,7 @@ export function createState(ctx: WindowContext): AppState {
       try {
         const res = await Server.RpcAsync<unknown>("ockq", "refresh", {});
         if (!res.ok) {
-          Toast.Error(t("error.title"), res.error ?? `HTTP ${res.status}`);
+          Toast.Error(t("error.title"), res.error ?? t("error.http", { status: res.status }));
         }
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
@@ -356,7 +354,7 @@ export function createState(ctx: WindowContext): AppState {
       const res = await Server.RpcAsync<unknown>("ockq", "saveSettings", patch);
       const saved = res.ok ? readSettingsPayload(res.json) : undefined;
       if (saved === undefined) {
-        Toast.Error(t("settings.failed"), res.error ?? `HTTP ${res.status}`);
+        Toast.Error(t("settings.failed"), res.error ?? t("error.http", { status: res.status }));
         return undefined;
       }
       if (patch.defaultPopoverRange !== undefined) {
@@ -394,7 +392,7 @@ export function createState(ctx: WindowContext): AppState {
       if (count !== undefined) {
         Toast.Success(t("catalog.updated"), t("catalog.updatedDesc", { count }));
       } else {
-        Toast.Error(t("catalog.failed"), res.error ?? `HTTP ${res.status}`);
+        Toast.Error(t("catalog.failed"), res.error ?? t("error.http", { status: res.status }));
       }
     } catch (err) {
       Toast.Error(t("catalog.failed"), err instanceof Error ? err.message : String(err));

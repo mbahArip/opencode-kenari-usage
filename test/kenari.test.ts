@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { fetchDailySeries, fetchKenari } from "../lib/kenari.js";
+import {
+  fetchBalanceView,
+  fetchDailySeries,
+  fetchLogSeries,
+  fetchQuotaView,
+  fetchUsageView,
+} from "../lib/kenari.js";
 import { configureRateLimit, resetRateLimit } from "../lib/ratelimit.js";
 
 const originalFetch = globalThis.fetch;
@@ -70,14 +76,6 @@ const balanceBody = {
   reserved_micro_idr: 1_500_000,
   available_micro_idr: 24_998_500_000,
   currency: "IDR",
-};
-
-const modelsBody = {
-  object: "list",
-  data: [
-    { id: "muse-spark", object: "model", owned_by: "kenari", name: "Muse Spark" },
-    { id: "muse-spark-1-3-contributor", object: "model", owned_by: "kenari" },
-  ],
 };
 
 function usageBody(range: string): unknown {
@@ -180,7 +178,6 @@ function defaultRoute(url: URL): Route {
     return { body: dailyBody(url.searchParams.get("range") === "30d" ? 30 : 7) };
   }
   if (url.pathname.endsWith("/usage/log")) return { body: logBody };
-  if (url.pathname.endsWith("/models")) return { body: modelsBody };
   if (url.pathname.endsWith("/usage")) {
     if (!url.searchParams.has("start")) {
       return { body: usageBody(url.searchParams.get("range") ?? "") };
@@ -212,25 +209,125 @@ function defaultRoute(url: URL): Route {
   return { status: 404 };
 }
 
-describe("fetchKenari", () => {
-  test("maps quota, balance and per-range usage", async () => {
+describe("fetchQuotaView", () => {
+  test("maps plan, windows and weekly reset", async () => {
     stubFetch(defaultRoute);
-    const view = await fetchKenari({ apiKey: "kn-test" });
-    expect(view.error).toBeUndefined();
-    expect(view.plan?.name).toBe("Indie");
-    expect(view.plan?.alertPct).toBe(80);
-    expect(view.plan?.endsAt).toBe("2026-12-20T00:00:00Z");
-    expect(view.plan?.windows.week?.budgetRp).toBe(75_000);
-    expect(view.plan?.windows.week?.usedFrac).toBeCloseTo(0.4533);
-    expect(view.plan?.windows.week?.remainingRp).toBe(41_000);
-    expect(view.plan?.weeklyReset?.available).toBe(true);
-    expect(view.plan?.weeklyReset?.refillRp).toBe(12_000);
-    expect(view.plan?.weeklyReset?.reason).toBeUndefined();
-    expect(view.balance?.balanceRp).toBeCloseTo(25_000);
-    expect(view.balance?.availableRp).toBeCloseTo(24_998.5);
-    expect(view.balance?.reservedRp).toBeCloseTo(1.5);
+    const { plan, coupon } = await fetchQuotaView("kn-test");
+    expect(plan?.name).toBe("Indie");
+    expect(plan?.alertPct).toBe(80);
+    expect(plan?.endsAt).toBe("2026-12-20T00:00:00Z");
+    expect(plan?.windows.week?.budgetRp).toBe(75_000);
+    expect(plan?.windows.week?.usedFrac).toBeCloseTo(0.4533);
+    expect(plan?.windows.week?.remainingRp).toBe(41_000);
+    expect(plan?.weeklyReset?.available).toBe(true);
+    expect(plan?.weeklyReset?.refillRp).toBe(12_000);
+    expect(plan?.weeklyReset?.reason).toBeUndefined();
+    expect(coupon).toBeUndefined();
+  });
 
-    const day = view.usage?.["24h"];
+  test("coupon expiry wins for plan.endsAt", async () => {
+    stubFetch((url) =>
+      url.pathname.endsWith("/account/quota")
+        ? {
+            body: {
+              ...quotaBody,
+              coupon: {
+                name: "Launch",
+                used_rp: 0,
+                remaining_rp: 50_000,
+                expires_at: "2026-12-05T00:00:00Z",
+                scope_models: [],
+              },
+            },
+          }
+        : defaultRoute(url),
+    );
+    const { plan, coupon } = await fetchQuotaView("kn-test");
+    expect(plan?.endsAt).toBe("2026-12-05T00:00:00Z");
+    expect(coupon?.name).toBe("Launch");
+    expect(coupon?.remainingRp).toBe(50_000);
+  });
+
+  test("null plan is undefined", async () => {
+    stubFetch((url) =>
+      url.pathname.endsWith("/account/quota")
+        ? { body: { plan: null, coupon: null, alert_pct: 80 } }
+        : defaultRoute(url),
+    );
+    const { plan, coupon } = await fetchQuotaView("kn-test");
+    expect(plan).toBeUndefined();
+    expect(coupon).toBeUndefined();
+  });
+
+  test("weekly reset unavailable carries the reason", async () => {
+    stubFetch((url) =>
+      url.pathname.endsWith("/account/quota")
+        ? {
+            body: {
+              ...quotaBody,
+              plan: {
+                ...quotaBody.plan,
+                weekly_reset: { available: false, refill_rp: 0, reason: "used" },
+              },
+            },
+          }
+        : defaultRoute(url),
+    );
+    const { plan } = await fetchQuotaView("kn-test");
+    expect(plan?.weeklyReset?.available).toBe(false);
+    expect(plan?.weeklyReset?.refillRp).toBe(0);
+    expect(plan?.weeklyReset?.reason).toBe("used");
+  });
+
+  test("weekly reset null stays undefined", async () => {
+    stubFetch((url) =>
+      url.pathname.endsWith("/account/quota")
+        ? {
+            body: {
+              ...quotaBody,
+              plan: { ...quotaBody.plan, weekly_reset: null },
+            },
+          }
+        : defaultRoute(url),
+    );
+    const { plan } = await fetchQuotaView("kn-test");
+    expect(plan?.weeklyReset).toBeUndefined();
+  });
+
+  test("weekly reset with unknown reason keeps status without reason", async () => {
+    stubFetch((url) =>
+      url.pathname.endsWith("/account/quota")
+        ? {
+            body: {
+              ...quotaBody,
+              plan: {
+                ...quotaBody.plan,
+                weekly_reset: { available: false, refill_rp: 0, reason: "tomorrow" },
+              },
+            },
+          }
+        : defaultRoute(url),
+    );
+    const { plan } = await fetchQuotaView("kn-test");
+    expect(plan?.weeklyReset?.available).toBe(false);
+    expect(plan?.weeklyReset?.reason).toBeUndefined();
+  });
+});
+
+describe("fetchBalanceView", () => {
+  test("maps balance in rupiah", async () => {
+    stubFetch(defaultRoute);
+    const balance = await fetchBalanceView("kn-test");
+    expect(balance?.balanceRp).toBeCloseTo(25_000);
+    expect(balance?.availableRp).toBeCloseTo(24_998.5);
+    expect(balance?.reservedRp).toBeCloseTo(1.5);
+  });
+});
+
+describe("fetchUsageView", () => {
+  test("aggregates per-range usage by model", async () => {
+    stubFetch(defaultRoute);
+    const day = await fetchUsageView("kn-test", "24h");
     expect(day?.requests).toBe(13);
     expect(day?.input).toBe(1250);
     expect(day?.tokens).toBe(1900);
@@ -242,16 +339,19 @@ describe("fetchKenari", () => {
     expect(day?.byModel[0]?.requests).toBe(12);
     expect(day?.byModel[0]?.tokens).toBe(1800);
 
-    expect(view.usage?.today?.requests).toBe(1);
-    expect(view.usage?.["7d"]?.requests).toBe(13);
-    expect(view.usage?.["30d"]?.requests).toBe(13);
+    const today = await fetchUsageView("kn-test", "today");
+    expect(today?.requests).toBe(1);
+    const week = await fetchUsageView("kn-test", "7d");
+    expect(week?.requests).toBe(13);
   });
+});
 
+describe("fetchLogSeries", () => {
   test("builds hourly series for today and 24h", async () => {
     stubFetch(defaultRoute);
-    const view = await fetchKenari({ apiKey: "kn-test" });
+    const series = await fetchLogSeries("kn-test");
 
-    const rolling = view.series?.["24h"] ?? [];
+    const rolling = series["24h"];
     expect(rolling.length).toBe(24);
     expect(rolling[0]?.label).toBe("11:00");
     expect(rolling[0]?.at).toBe(NOW - 23 * 3_600_000 - (NOW % 3_600_000));
@@ -262,26 +362,28 @@ describe("fetchKenari", () => {
     expect(rolling[rolling.length - 1]?.costRp).toBeCloseTo(128);
     expect(rolling[22]?.requests).toBe(1);
 
-    const today = view.series?.today ?? [];
+    const today = series.today;
     expect(today.length).toBe(11);
     expect(today[0]?.label).toBe("00:00");
     expect(today[0]?.at).toBe(Date.parse("2026-11-24T00:00:00Z"));
     expect(today[today.length - 1]?.label).toBe("10:00");
     expect(today.reduce((sum, point) => sum + point.requests, 0)).toBe(2);
   });
+});
 
-  test("builds daily series for 7d and 30d", async () => {
+describe("fetchDailySeries", () => {
+  test("builds daily series with timestamps", async () => {
     stubFetch(defaultRoute);
-    const view = await fetchKenari({ apiKey: "kn-test" });
-    const week = view.series?.["7d"] ?? [];
+    const week = await fetchDailySeries("kn-test", "7d");
     expect(week.length).toBe(7);
-    expect(week[0]?.label).toBe("Nov 18");
+    expect(week[0]?.label).toBe("2026-11-18");
     expect(week[0]?.at).toBe(Date.parse("2026-11-18T00:00:00Z"));
-    expect(week[6]?.label).toBe("Nov 24");
+    expect(week[6]?.label).toBe("2026-11-24");
     expect(week[6]?.at).toBe(Date.parse("2026-11-24T00:00:00Z"));
     expect(week[6]?.requests).toBe(6);
     expect(week[6]?.costRp).toBeCloseTo(6);
-    expect(view.series?.["30d"]?.length).toBe(30);
+    const month = await fetchDailySeries("kn-test", "30d");
+    expect(month.length).toBe(30);
   });
 
   test("enriches 7d daily buckets with real per-day catalog cost", async () => {
@@ -305,160 +407,5 @@ describe("fetchKenari", () => {
     expect(month.length).toBe(30);
     expect(month.every((point) => (point.catalogRp ?? 0) === 0)).toBe(true);
     expect(usageCalls).toBe(0);
-  });
-
-  test("maps model display names", async () => {
-    stubFetch(defaultRoute);
-    const view = await fetchKenari({ apiKey: "kn-test" });
-    expect(view.modelNames?.["muse-spark"]).toBe("Muse Spark");
-    expect(view.modelNames?.["muse-spark-1-3-contributor"]).toBe("muse-spark-1-3-contributor");
-  });
-
-  test("model names are cached for an hour", async () => {
-    let calls = 0;
-    stubFetch((url) => {
-      if (url.pathname.endsWith("/models")) {
-        calls += 1;
-        return { body: modelsBody };
-      }
-      return defaultRoute(url);
-    });
-    await fetchKenari({ apiKey: "kn-test" });
-    const warm = calls;
-    await fetchKenari({ apiKey: "kn-test" });
-    expect(calls).toBe(warm);
-    clock.mockReturnValue(NOW + 2 * 3_600_000);
-    await fetchKenari({ apiKey: "kn-test" });
-    expect(calls).toBe(warm + 1);
-  });
-
-  test("coupon expiry wins for plan.endsAt", async () => {
-    stubFetch((url) =>
-      url.pathname.endsWith("/account/quota")
-        ? {
-            body: {
-              ...quotaBody,
-              coupon: {
-                name: "Launch",
-                used_rp: 0,
-                remaining_rp: 50_000,
-                expires_at: "2026-12-05T00:00:00Z",
-                scope_models: [],
-              },
-            },
-          }
-        : defaultRoute(url),
-    );
-    const view = await fetchKenari({ apiKey: "kn-test" });
-    expect(view.plan?.endsAt).toBe("2026-12-05T00:00:00Z");
-    expect(view.coupon?.name).toBe("Launch");
-    expect(view.coupon?.remainingRp).toBe(50_000);
-  });
-
-  test("null plan is undefined", async () => {
-    stubFetch((url) =>
-      url.pathname.endsWith("/account/quota")
-        ? { body: { plan: null, coupon: null, alert_pct: 80 } }
-        : defaultRoute(url),
-    );
-    const view = await fetchKenari({ apiKey: "kn-test" });
-    expect(view.plan).toBeUndefined();
-    expect(view.coupon).toBeUndefined();
-  });
-
-  test("quota failure keeps balance and usage, records error", async () => {
-    stubFetch((url) =>
-      url.pathname.endsWith("/account/quota") ? { status: 403 } : defaultRoute(url),
-    );
-    const view = await fetchKenari({ apiKey: "kn-test" });
-    expect(view.plan).toBeUndefined();
-    expect(view.error).toContain("quota: HTTP 403");
-    expect(view.balance?.availableRp).toBeCloseTo(24_998.5);
-    expect(view.usage?.["24h"]?.requests).toBe(13);
-  });
-
-  test("one usage range failing leaves the others", async () => {
-    stubFetch((url) => {
-      if (url.pathname.endsWith("/usage") && url.searchParams.get("range") === "today") {
-        return { status: 500 };
-      }
-      return defaultRoute(url);
-    });
-    const view = await fetchKenari({ apiKey: "kn-test" });
-    expect(view.usage?.today).toBeUndefined();
-    expect(view.usage?.["24h"]?.requests).toBe(13);
-    expect(view.error).toContain("usage today: HTTP 500");
-  });
-
-  test("a failing log keeps the usage summaries", async () => {
-    stubFetch((url) => {
-      if (url.pathname.endsWith("/usage/log")) return { status: 429 };
-      return defaultRoute(url);
-    });
-    const view = await fetchKenari({ apiKey: "kn-test" });
-    expect(view.usage?.["24h"]?.requests).toBe(13);
-    expect(view.series?.["7d"]?.length).toBe(7);
-    expect(view.series?.today).toBeUndefined();
-    expect(view.error).toContain("usage log: HTTP 429");
-  });
-
-  test("weekly reset unavailable carries the reason", async () => {
-    stubFetch((url) =>
-      url.pathname.endsWith("/account/quota")
-        ? {
-            body: {
-              ...quotaBody,
-              plan: {
-                ...quotaBody.plan,
-                weekly_reset: { available: false, refill_rp: 0, reason: "used" },
-              },
-            },
-          }
-        : defaultRoute(url),
-    );
-    const view = await fetchKenari({ apiKey: "kn-test" });
-    expect(view.plan?.weeklyReset?.available).toBe(false);
-    expect(view.plan?.weeklyReset?.refillRp).toBe(0);
-    expect(view.plan?.weeklyReset?.reason).toBe("used");
-  });
-
-  test("weekly reset null stays undefined", async () => {
-    stubFetch((url) =>
-      url.pathname.endsWith("/account/quota")
-        ? {
-            body: {
-              ...quotaBody,
-              plan: { ...quotaBody.plan, weekly_reset: null },
-            },
-          }
-        : defaultRoute(url),
-    );
-    const view = await fetchKenari({ apiKey: "kn-test" });
-    expect(view.plan?.weeklyReset).toBeUndefined();
-  });
-
-  test("weekly reset with unknown reason keeps status without reason", async () => {
-    stubFetch((url) =>
-      url.pathname.endsWith("/account/quota")
-        ? {
-            body: {
-              ...quotaBody,
-              plan: {
-                ...quotaBody.plan,
-                weekly_reset: { available: false, refill_rp: 0, reason: "tomorrow" },
-              },
-            },
-          }
-        : defaultRoute(url),
-    );
-    const view = await fetchKenari({ apiKey: "kn-test" });
-    expect(view.plan?.weeklyReset?.available).toBe(false);
-    expect(view.plan?.weeklyReset?.reason).toBeUndefined();
-  });
-
-  test("empty api key fails without a request", async () => {
-    stubFetch(() => ({ status: 404 }));
-    const view = await fetchKenari({ apiKey: "" });
-    expect(view.error).toContain("apiKey");
   });
 });

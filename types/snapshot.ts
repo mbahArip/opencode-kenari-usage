@@ -1,6 +1,6 @@
-// ponytail: Snapshot mirrors the RPC output struct by hand. The window bundle
-// cannot import ../../rpc.js (even type-only): gui() preset rejects @opencode/plugin.
-// Keep in sync with SnapshotOutputSchema in rpc.ts.
+// ponytail: Snapshot payload types mirror the server RPC contract by hand. The
+// window bundle cannot import ../../rpc.js (even type-only): gui() preset rejects
+// @opencode/plugin. Keep in sync with rpc.ts.
 export interface QuotaWindow {
   readonly budgetRp: number;
   readonly usedRp: number;
@@ -88,61 +88,6 @@ export interface KenariBalance {
   readonly balanceRp: number;
   readonly availableRp: number;
   readonly reservedRp: number;
-}
-
-export interface KenariView {
-  readonly plan?: KenariPlan;
-  readonly coupon?: KenariCoupon;
-  readonly balance?: KenariBalance;
-  readonly usage?: Partial<Record<UsageRange, UsageBlock>>;
-  readonly series?: Partial<Record<UsageRange, ReadonlyArray<UsagePoint>>>;
-  readonly modelNames?: Record<string, string>;
-  readonly error?: string;
-}
-
-export interface ModelPoint {
-  readonly cost: number;
-  readonly tokens: number;
-  readonly input: number;
-  readonly output: number;
-  readonly reasoning: number;
-  readonly cache: number;
-  readonly sessions: number;
-}
-
-export interface UsageSlice {
-  readonly sessions: number;
-  readonly cost: number;
-  readonly tokens: number;
-  readonly input: number;
-  readonly output: number;
-  readonly reasoning: number;
-  readonly cache: number;
-  readonly byModel: Record<string, ModelPoint>;
-}
-
-export interface Snapshot {
-  readonly usage: {
-    readonly today: UsageSlice;
-    readonly last7d: UsageSlice;
-    readonly last30d: UsageSlice;
-  };
-  readonly kenari: KenariView;
-  readonly colors: Record<string, string>;
-  readonly modelColors: Record<string, string>;
-  readonly providerNames: Record<string, string>;
-  readonly errors: ReadonlyArray<string>;
-  readonly fetchedAt: number;
-  readonly refreshSeconds: number;
-}
-
-export interface SliceTotals {
-  readonly cost: number;
-  readonly tokens: number;
-  readonly input: number;
-  readonly output: number;
-  readonly cache: number;
-  readonly cacheShare: number;
 }
 
 /** Prices in Rupiah per 1,000,000 tokens. */

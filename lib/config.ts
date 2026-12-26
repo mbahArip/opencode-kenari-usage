@@ -123,8 +123,12 @@ export function parseSettings(raw: unknown): Settings {
 
 export function publicSettings(settings: Settings): PublicSettings {
   const key = settings.apiKey;
-  const preview =
-    key.length > 7 ? `${key.slice(0, 3)}…${key.slice(-4)}` : key.length > 0 ? "••••" : "";
+  let preview = "";
+  if (key.length > 7) {
+    preview = `${key.slice(0, 3)}…${key.slice(-4)}`;
+  } else if (key.length > 0) {
+    preview = "••••";
+  }
   return {
     hasApiKey: key.length > 0,
     apiKeyPreview: preview,

@@ -113,15 +113,12 @@ export function renderNotification(_view: View, app: AppContext): UiNode {
           }),
           ui.button({
             variant: "outline",
-            text: "Mark all as read",
+            text: t("notifications.markAllRead"),
             disabled: unread === 0,
             onPress: () => {
               app.markNotificationsSeen();
             },
           }),
-          // ...(unread > 0
-          //   ? [ui.badge({ text: t("notifications.unread", { count: unread }), variant: "accent" })]
-          //   : []),
         ],
       ),
       ui.divider(),

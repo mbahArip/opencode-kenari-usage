@@ -63,8 +63,8 @@ export async function loadSeriesCache(storage: SettingsStore): Promise<SeriesCac
 }
 
 export async function saveSeriesCache(storage: SettingsStore, cache: SeriesCache): Promise<void> {
-  // SeriesData is JSON-shaped by construction, so a round trip through
-  // JSON normalizes readonly arrays into plain serializable values.
+  // Storage takes plain JSON; the round trip normalizes readonly arrays, and the
+  // cast marks the already-constructed cache as the JSON value it is.
   const json = JSON.parse(JSON.stringify(cache)) as Schema.Json;
   await storage.set(SERIES_KEY, json);
 }

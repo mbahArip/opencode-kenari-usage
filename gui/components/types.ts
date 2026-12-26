@@ -71,17 +71,10 @@ export interface PaceDetail {
   readonly elapsedPct: number;
   readonly projectedPct?: number;
   readonly projectedRange?: PaceRange;
-  readonly runOutIn?: string;
-  readonly runOutBeforeReset?: string;
-  readonly resetsIn?: string;
   readonly dataAgeMs: number;
   readonly stale: boolean;
   readonly safeDailyPct?: number;
   readonly currentDailyPct?: number;
-  readonly runOutRange?: {
-    readonly earliestBeforeReset: string;
-    readonly latestBeforeReset?: string;
-  };
 }
 
 export interface WindowPayload extends QuotaWindow {

@@ -1,6 +1,6 @@
 // ponytail: pure view helpers. No imports beyond types — dependency-free so the
 // window bundle stays light and this file is safe to import from tests.
-import type { KenariView, QuotaWindow, UsagePoint, UsageSlice } from "../types/snapshot.js";
+import type { QuotaWindow, UsagePoint } from "../types/snapshot.js";
 
 const DAY_MS = 86_400_000;
 const MONTH_MS = 30 * DAY_MS;
@@ -12,8 +12,6 @@ export const MIN_ELAPSED_FRAC_MONTH = 0.02;
 export const PACE_TOLERANCE_PCT = 2;
 /** Data older than this is stale unless the caller tunes it to the refresh cadence. */
 export const STALE_AFTER_MS = 15 * 60_000;
-/** Projected values above this are displayed as ">N%" instead of a number. */
-export const PROJECTED_DISPLAY_CAP_PCT = 200;
 /** Each recent bucket is capped at this multiple of the median to blunt one burst. */
 export const BURST_CAP_MULTIPLE = 3;
 /** Fewer recent buckets than this cannot describe a rate. */
@@ -24,91 +22,6 @@ export const MIN_WEEKDAY_SAMPLES = 3;
 export const WEEKDAY_SCALE_MIN = 0.5;
 export const WEEKDAY_SCALE_MAX = 2;
 
-const RELATIVE_UNITS: Array<{ unit: Intl.RelativeTimeFormatUnit; ms: number }> = [
-  { unit: "day", ms: DAY_MS },
-  { unit: "hour", ms: 3_600_000 },
-  { unit: "minute", ms: 60_000 },
-];
-
-export function resetRelative(
-  resetAt: string | undefined,
-  now = Date.now(),
-  locale = "en",
-): string | undefined {
-  if (!resetAt) return undefined;
-  const ms = Date.parse(resetAt) - now;
-  if (!Number.isFinite(ms)) return undefined;
-  const fmt = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
-  if (ms <= 0) {
-    const ago = -ms;
-    const unit = RELATIVE_UNITS.find(({ ms: size }) => ago >= size) ?? RELATIVE_UNITS[2];
-    if (!unit) return undefined;
-    return fmt.format(-Math.round(ago / unit.ms), unit.unit);
-  }
-  const unit = RELATIVE_UNITS.find(({ ms: size }) => ms >= size) ?? RELATIVE_UNITS[2];
-  if (!unit) return undefined;
-  return fmt.format(Math.round(ms / unit.ms), unit.unit);
-}
-
-function durationPart(value: number, unit: string): string {
-  return `${value} ${unit}${value === 1 ? "" : "s"}`;
-}
-
-/**
- * Relative reset time, second precision: "2 hours 14 minutes", "15 minutes 30
- * seconds", "45 seconds". Minutes drop seconds once hours show, and hours drop
- * minutes once days show — a pill label cannot fit four units.
- */
-export function formatResetDuration(
-  resetAt: string | undefined,
-  now = Date.now(),
-): string | undefined {
-  if (!resetAt) return undefined;
-  const ms = Date.parse(resetAt) - now;
-  if (!Number.isFinite(ms)) return undefined;
-  if (ms <= 0) return "now";
-  if (ms < 1000) return "now";
-  let rest = Math.floor(ms / 1000);
-  const days = Math.floor(rest / 86_400);
-  rest -= days * 86_400;
-  const hours = Math.floor(rest / 3_600);
-  rest -= hours * 3_600;
-  const minutes = Math.floor(rest / 60);
-  const seconds = rest - minutes * 60;
-  if (days > 0) {
-    const day = durationPart(days, "day");
-    return hours > 0 ? `${day} ${durationPart(hours, "hour")}` : day;
-  }
-  if (hours > 0) {
-    const hour = durationPart(hours, "hour");
-    return minutes > 0 ? `${hour} ${durationPart(minutes, "minute")}` : hour;
-  }
-  if (minutes > 0) {
-    const minute = durationPart(minutes, "minute");
-    return seconds > 0 ? `${minute} ${durationPart(seconds, "second")}` : minute;
-  }
-  return durationPart(seconds, "second");
-}
-
-const QUOTA_THRESHOLDS = [
-  { below: 0.6, color: "#34d399" },
-  { below: 0.75, color: "#facc15" },
-  { below: 0.9, color: "#fb923c" },
-] as const;
-
-export function quotaColor(usedFrac: number | undefined): string | undefined {
-  if (usedFrac === undefined) return undefined;
-  const frac = Math.min(1, Math.max(0, usedFrac));
-  return QUOTA_THRESHOLDS.find((tone) => frac < tone.below)?.color ?? "#f87171";
-}
-
-/** Icon key bucket for a usage fraction, 0..100 in 1% steps. */
-export function chartBucket(usedFrac: number | undefined): number | undefined {
-  if (usedFrac === undefined) return undefined;
-  const pct = Math.min(100, Math.max(0, usedFrac * 100));
-  return Math.round(pct);
-}
-
 /** Pill tone for a usage fraction, collapsed onto the host's three tones. */
 export type QuotaTone = "success" | "warning" | "danger";
 
@@ -118,12 +31,6 @@ export function quotaTone(usedFrac: number | undefined): QuotaTone | undefined {
   if (frac < 0.6) return "success";
   if (frac < 0.9) return "warning";
   return "danger";
-}
-
-/** True only when every kenari block failed, so the popover has nothing to show. */
-export function kenariFailed(view: KenariView | undefined): boolean {
-  if (!view?.error) return false;
-  return !view.plan && !view.balance && Object.keys(view.usage ?? {}).length === 0;
 }
 
 export type PaceStatus =
@@ -162,17 +69,11 @@ export interface PaceDetail {
   readonly projectedPct?: number;
   /** Projection spread between the window-average and recent rates. */
   readonly projectedRange?: PaceRange;
-  /** Time until the budget is exhausted at the blended rate, from now. */
-  readonly runOutIn?: string;
-  /** How early the budget runs out relative to the window reset. */
-  readonly runOutBeforeReset?: string;
-  readonly resetsIn?: string;
   readonly dataAgeMs: number;
   /** True once the snapshot is older than `staleAfterMs`; shown alongside a status. */
   readonly stale: boolean;
   readonly safeDailyPct?: number;
   readonly currentDailyPct?: number;
-  readonly runOutRange?: { earliestBeforeReset: string; latestBeforeReset?: string };
 }
 
 export interface PaceOptions {
@@ -329,10 +230,9 @@ export function paceDetail(
   const observedFrac = Math.min(1, Math.max(0, (observedAt - startMs) / periodMs));
   const usedPct = Math.round(usedFrac * 100);
   const elapsedPct = Math.round(elapsedFrac * 100);
-  const resetsIn = formatResetDuration(resetsAt, now);
   const dataAgeMs = Math.max(0, now - observedAt);
   const stale = dataAgeMs > staleAfterMs;
-  const base = { usedPct, elapsedPct, resetsIn, dataAgeMs, stale };
+  const base = { usedPct, elapsedPct, dataAgeMs, stale };
 
   if (now >= resetMs) return { ...base, status: "window-ended" };
   if (usedFrac >= 1) return { ...base, status: "limit-reached" };
@@ -387,15 +287,11 @@ export function paceDetail(
       : windowFracRate * (1 - blendWeight) + adjustedRecentFracRate * blendWeight;
 
   const pctAt = (rate: number) => Math.round((usedFrac + rate * remainingMs) * 100);
-  const exhaustionAt = (rate: number) =>
-    rate > 0 && usedFrac + rate * remainingMs > 1 ? observedAt + (1 - usedFrac) / rate : undefined;
-  const beforeReset = (ms: number) => formatResetDuration(resetsAt, ms);
-  const statusFor = (pct: number): PaceDetail["status"] =>
-    pct >= 100 + PACE_TOLERANCE_PCT
-      ? "will-exceed"
-      : pct >= 100 - PACE_TOLERANCE_PCT
-        ? "tight"
-        : "on-track";
+  const statusFor = (pct: number): PaceDetail["status"] => {
+    if (pct >= 100 + PACE_TOLERANCE_PCT) return "will-exceed";
+    if (pct >= 100 - PACE_TOLERANCE_PCT) return "tight";
+    return "on-track";
+  };
 
   const candidateRates = [
     windowFracRate,
@@ -430,108 +326,5 @@ export function paceDetail(
     safeDailyPct: Math.round(((1 - usedFrac) / (remainingMs / DAY_MS)) * 1_000_000) / 10_000,
     currentDailyPct: Math.round(blendedFracRate * DAY_MS * 1_000_000) / 10_000,
   };
-  const exhaustionMs = exhaustionAt(blendedFracRate);
-  if (exhaustionMs === undefined) return projected;
-
-  // Earliest run-out comes from the fastest rate, latest from the slowest one.
-  // The slowest rate may stay under budget, in which case there is no latest bound.
-  const earliestMs = exhaustionAt(maxRate) ?? exhaustionMs;
-  const latestMs = exhaustionAt(minRate);
-
-  // Format first, then attach the range only if the earliest bound resolved.
-  // A range without its earliest bound isn't meaningful, so it is dropped and
-  // the UI falls back to the single runOutBeforeReset line.
-  const earliestBeforeReset = beforeReset(earliestMs);
-  const latestBeforeReset = latestMs === undefined ? undefined : beforeReset(latestMs);
-
-  return {
-    ...projected,
-    runOutIn: formatResetDuration(new Date(exhaustionMs).toISOString(), now),
-    runOutBeforeReset: beforeReset(exhaustionMs),
-    ...(projectedRange && earliestBeforeReset !== undefined
-      ? {
-          runOutRange: {
-            earliestBeforeReset,
-            ...(latestBeforeReset !== undefined ? { latestBeforeReset } : {}),
-          },
-        }
-      : {}),
-  };
-}
-
-export function formatTokens(tokens: number): string {
-  if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(1)}M`;
-  if (tokens >= 1_000) return `${(tokens / 1_000).toFixed(1)}k`;
-  return String(Math.round(tokens));
-}
-
-export function formatRupiah(amount: number): string {
-  return `Rp ${Math.round(amount).toLocaleString("id-ID")}`;
-}
-
-export function splitModelKey(model: string): { provider: string; name: string } {
-  const slash = model.indexOf("/");
-  if (slash < 0) return { provider: "unknown", name: model };
-  return { provider: model.slice(0, slash), name: model.slice(slash + 1) };
-}
-
-export function colorForModel(model: string, colors: Record<string, string>): string {
-  let best: string | undefined;
-  let bestLen = -1;
-  for (const [prefix, color] of Object.entries(colors)) {
-    if (model.startsWith(prefix) && prefix.length > bestLen) {
-      best = color;
-      bestLen = prefix.length;
-    }
-  }
-  if (best) return best;
-  let hash = 0;
-  for (let i = 0; i < model.length; i++) hash = (hash * 31 + model.charCodeAt(i)) >>> 0;
-  return `hsl(${hash % 360} 60% 65%)`;
-}
-
-export function colorForProvider(provider: string, colors: Record<string, string>): string {
-  return colorForModel(`${provider}/`, colors);
-}
-
-export function providerDisplayName(providerID: string, names: Record<string, string>): string {
-  if (names[providerID]) return names[providerID] as string;
-  const needle = providerID.toLowerCase();
-  for (const [id, name] of Object.entries(names)) {
-    if (id.toLowerCase() === needle) return name;
-  }
-  return providerID;
-}
-
-export function sharePercent(part: number, total: number): number {
-  if (total <= 0) return 0;
-  return Math.min(100, Math.max(0, (part / total) * 100));
-}
-
-export function sliceTotals(slice: UsageSlice): {
-  cost: number;
-  tokens: number;
-  input: number;
-  output: number;
-  cache: number;
-  cacheShare: number;
-} {
-  const base = slice.input + slice.output + slice.reasoning;
-  return {
-    cost: slice.cost,
-    tokens: slice.tokens,
-    input: slice.input,
-    output: slice.output,
-    cache: slice.cache,
-    cacheShare: base > 0 ? Math.min(100, Math.max(0, (slice.cache / base) * 100)) : 0,
-  };
-}
-
-export function updatedAgo(fetchedAt: number | undefined, now = Date.now()): string {
-  if (!fetchedAt) return "";
-  const ago = Math.max(0, now - fetchedAt);
-  if (ago < 60_000) return "updated just now";
-  const minutes = Math.floor(ago / 60_000);
-  if (minutes < 60) return `updated ${minutes}m ago`;
-  return `updated ${Math.floor(minutes / 60)}h ${minutes % 60}m ago`;
+  return projected;
 }

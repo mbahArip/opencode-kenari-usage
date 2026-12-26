@@ -16,12 +16,13 @@ function readStringList(value: unknown): ReadonlyArray<string> {
   return value.flatMap((item) => (typeof item === "string" ? [item] : []));
 }
 
+function isReasoningOption(value: unknown): value is ReasoningOption {
+  return typeof value === "string" && REASONING_OPTIONS.some((option) => option === value);
+}
+
 function readReasoningOptions(value: unknown): ReadonlyArray<ReasoningOption> {
   if (!Array.isArray(value)) return [];
-  const allowed: ReadonlyArray<string> = REASONING_OPTIONS;
-  return value.flatMap((item) =>
-    typeof item === "string" && allowed.includes(item) ? [item as ReasoningOption] : [],
-  );
+  return value.flatMap((item) => (isReasoningOption(item) ? [item] : []));
 }
 
 function readPricing(source: unknown): CatalogData["models"][number]["pricing"] | undefined {
@@ -118,8 +119,8 @@ export async function loadCatalogCache(storage: SettingsStore): Promise<CatalogC
 }
 
 export async function saveCatalogCache(storage: SettingsStore, cache: CatalogCache): Promise<void> {
-  // CatalogData is JSON-shaped by construction, so a round trip through
-  // JSON normalizes readonly arrays into plain serializable values.
+  // Storage takes plain JSON; the round trip normalizes readonly arrays, and the
+  // cast marks the already-constructed cache as the JSON value it is.
   const json = JSON.parse(JSON.stringify(cache)) as Schema.Json;
   await storage.set(CATALOG_KEY, json);
 }

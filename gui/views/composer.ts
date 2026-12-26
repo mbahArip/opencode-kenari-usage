@@ -138,6 +138,7 @@ function usageIndicator(app: AppContext, which: "week" | "month"): UiNode | null
   ]);
 }
 function mascotTooltipKey(state: MascotState, variant: number, app: AppContext): string {
+  // Every mascot.{state}.{0..2} key exists in both catalogs; mascot.test.ts checks the set.
   const text = app.t(`mascot.${state}.${variant}` as MessageKey);
   return text.length > 0 ? text : app.t("pill.usage");
 }
@@ -304,42 +305,42 @@ export function renderComposerToolbar(_view: View, app: AppContext) {
         color: currentModel.inputModalities.includes("text") ? "text-base" : "text-weaker",
         size: TEXTSIZE.sm,
       }),
-      ui.text("Text"),
+      ui.text(app.t("toolbar.modality.text")),
     ]),
     ui.tooltip({ side: "top" }, [
       ui.icon("outline-photo", {
         color: currentModel.inputModalities.includes("image") ? "text-base" : "text-weaker",
         size: TEXTSIZE.sm,
       }),
-      ui.text("Image"),
+      ui.text(app.t("toolbar.modality.image")),
     ]),
     ui.tooltip({ side: "top" }, [
       ui.icon("file-document", {
         color: currentModel.inputModalities.includes("pdf") ? "text-base" : "text-weaker",
         size: TEXTSIZE.sm,
       }),
-      ui.text("PDF"),
+      ui.text(app.t("toolbar.modality.pdf")),
     ]),
     ui.tooltip({ side: "top" }, [
       ui.icon("file-document", {
         color: currentModel.inputModalities.includes("file") ? "text-base" : "text-weaker",
         size: TEXTSIZE.sm,
       }),
-      ui.text("File"),
+      ui.text(app.t("toolbar.modality.file")),
     ]),
     ui.tooltip({ side: "top" }, [
       ui.icon("outline-wave-audio", {
         color: currentModel.inputModalities.includes("audio") ? "text-base" : "text-weaker",
         size: TEXTSIZE.sm,
       }),
-      ui.text("Audio"),
+      ui.text(app.t("toolbar.modality.audio")),
     ]),
     ui.tooltip({ side: "top" }, [
       ui.icon("outline-video", {
         color: currentModel.inputModalities.includes("video") ? "text-base" : "text-weaker",
         size: TEXTSIZE.sm,
       }),
-      ui.text("Video"),
+      ui.text(app.t("toolbar.modality.video")),
     ]),
   ];
   const promo = promoText(app, currentModel);
@@ -382,7 +383,7 @@ export function renderComposerToolbar(_view: View, app: AppContext) {
               shadow: "raised",
             },
             [
-              ui.text("Input:", {
+              ui.text(app.t("toolbar.input"), {
                 color: "text-weak",
                 size: TEXTSIZE.sm,
                 textAlign: "end",
@@ -414,7 +415,7 @@ export function renderComposerToolbar(_view: View, app: AppContext) {
               shadow: "raised",
             },
             [
-              ui.text("Output:", {
+              ui.text(app.t("toolbar.output"), {
                 color: "text-weak",
                 size: TEXTSIZE.sm,
                 textAlign: "end",
