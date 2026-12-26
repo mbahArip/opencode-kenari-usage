@@ -15,6 +15,7 @@ import type {
   WeeklyResetStatus,
 } from "../types/index.js";
 import { publicSettings } from "./config.js";
+import { mergeUsage, type UsageMeta } from "./hybrid.js";
 import { EMPTY_NOTICES } from "./notifications.js";
 import type { UsageSummary } from "./usage.js";
 import {
@@ -38,9 +39,13 @@ export interface KenariData {
   readonly series: Partial<Record<UsageRange, ReadonlyArray<UsagePoint>>>;
   readonly catalog?: CatalogData;
   readonly localUsage: UsageSummary;
+  readonly usageBaseline?: UsageSummary;
   readonly errors: ReadonlyArray<string>;
   readonly notices?: NoticeState;
   readonly fetchedAt: number;
+  readonly quotaFetchedAt: number;
+  readonly usageSyncedAt: number;
+  readonly seriesFetchedAt: number;
   readonly ready: boolean;
 }
 
@@ -64,12 +69,15 @@ export interface PlanPayload {
 export interface SnapshotPayload {
   readonly ready: boolean;
   readonly fetchedAt: number;
+  readonly quotaFetchedAt: number;
+  readonly seriesFetchedAt: number;
   readonly errors: ReadonlyArray<string>;
   readonly settings: PublicSettings;
   readonly plan?: PlanPayload;
   readonly coupon?: KenariCoupon;
   readonly balance?: KenariBalance;
   readonly usage: Partial<Record<UsageRange, UsageBlock>>;
+  readonly usageMeta?: Partial<Record<UsageRange, UsageMeta>>;
   readonly series: Partial<Record<UsageRange, ReadonlyArray<UsagePoint>>>;
   readonly localUsage: UsageSummary;
   readonly catalog: ReadonlyArray<CatalogModel>;
@@ -94,7 +102,7 @@ function buildWindow(
   const profile = isWeek ? series["30d"] : undefined;
   const pace = paceDetail(window, isWeek ? WEEK_MS : MONTH_MS, {
     now,
-    observedAt: data.fetchedAt,
+    observedAt: data.quotaFetchedAt > 0 ? data.quotaFetchedAt : data.fetchedAt,
     staleAfterMs,
     recent: recentPoints
       ? {
@@ -143,15 +151,25 @@ export function buildSnapshot(
       }
     : undefined;
   const catalog = data.catalog;
+  const merged = mergeUsage({
+    kenari: data.usage,
+    local: data.localUsage,
+    ...(data.usageBaseline ? { baseline: data.usageBaseline } : {}),
+    ...(catalog ? { catalog } : {}),
+    syncedAt: data.usageSyncedAt,
+  });
   return {
     ready: data.ready,
     fetchedAt: data.fetchedAt,
+    quotaFetchedAt: data.quotaFetchedAt,
+    seriesFetchedAt: data.seriesFetchedAt,
     errors: data.errors,
     settings: publicSettings(settings),
     ...(plan ? { plan } : {}),
     ...(data.coupon ? { coupon: data.coupon } : {}),
     ...(data.balance ? { balance: data.balance } : {}),
-    usage: data.usage,
+    usage: merged.usage,
+    ...(Object.keys(merged.meta).length > 0 ? { usageMeta: merged.meta } : {}),
     series: data.series,
     localUsage: data.localUsage,
     catalog: catalog?.models ?? [],

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { buildProvider } from "../lib/models.js";
+import { Model, Provider } from "@opencode/plugin";
+import { buildProvider, mergeModels } from "../lib/models.js";
 import type { CatalogData } from "../types/snapshot.js";
 
 const catalog: CatalogData = {
@@ -101,5 +102,44 @@ describe("buildProvider", () => {
   test("omits apiKey when the user has not set one", () => {
     const { info } = buildProvider(catalog, "");
     expect(info.settings?.apiKey).toBeUndefined();
+  });
+});
+
+describe("mergeModels", () => {
+  const providerID = Provider.ID.make("kenari");
+
+  function existingModel(id: string, name: string): Model.Info {
+    return { ...Model.Info.default(providerID, Model.ID.make(id)), name };
+  }
+
+  test("keeps user-defined models absent from the catalog", () => {
+    const { models: fresh } = buildProvider(catalog, "kn-test");
+    const existing = new Map([
+      ["route/cheap-first", existingModel("route/cheap-first", "Cheap first")],
+      ["byok/chatgpt/gpt-5.5", existingModel("byok/chatgpt/gpt-5.5", "My GPT")],
+    ]);
+    const merged = mergeModels(fresh, existing);
+    expect(merged.map((model) => String(model.id))).toEqual([
+      "claude-sonnet-5",
+      "glm-4-7-flash:free",
+      "route/cheap-first",
+      "byok/chatgpt/gpt-5.5",
+    ]);
+    expect(merged[2]?.name).toBe("Cheap first");
+  });
+
+  test("catalog wins on id collision", () => {
+    const { models: fresh } = buildProvider(catalog, "kn-test");
+    const custom = existingModel("claude-sonnet-5", "My custom name");
+    const merged = mergeModels(fresh, [custom]);
+    const winner = merged.find((model) => String(model.id) === "claude-sonnet-5");
+    expect(merged).toHaveLength(2);
+    expect(winner?.name).toBe("Claude Sonnet 5");
+  });
+
+  test("accepts a plain array of existing models", () => {
+    const { models: fresh } = buildProvider(catalog, "kn-test");
+    const merged = mergeModels(fresh, [existingModel("route/cheap-first", "Cheap first")]);
+    expect(merged.map((model) => String(model.id))).toContain("route/cheap-first");
   });
 });

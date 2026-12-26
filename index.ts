@@ -3,7 +3,7 @@ import { Schema } from "effect";
 import { loadCatalogCache, saveCatalogCache } from "./lib/catalog-cache.js";
 import { applySettingsPatch, loadSettings, publicSettings, saveSettings } from "./lib/config.js";
 import { fetchCatalog } from "./lib/kenari.js";
-import { buildProvider } from "./lib/models.js";
+import { buildProvider, mergeModels } from "./lib/models.js";
 import {
   loadNotices,
   markNoticesSeen,
@@ -13,6 +13,7 @@ import {
 } from "./lib/notifications.js";
 import { buildSnapshot, type KenariData } from "./lib/payload.js";
 import { createPoller, type Poller } from "./lib/poller.js";
+import { loadSeriesCache, saveSeriesCache } from "./lib/series-cache.js";
 import { listAllSessions, summarize } from "./lib/usage.js";
 import { Ockq } from "./rpc.js";
 import type { Settings } from "./types/config.js";
@@ -25,6 +26,9 @@ const EMPTY_DATA: KenariData = {
   localUsage: summarize([]),
   errors: [],
   fetchedAt: 0,
+  quotaFetchedAt: 0,
+  usageSyncedAt: 0,
+  seriesFetchedAt: 0,
   ready: false,
 };
 
@@ -40,6 +44,7 @@ export default Plugin.define({
     let settings: Settings = await loadSettings(ctx.storage);
     let notices: NoticeState = await loadNotices(ctx.storage);
     const catalogCache = await loadCatalogCache(ctx.storage);
+    const seriesCache = await loadSeriesCache(ctx.storage);
     let poller: Poller | undefined;
     let modelSyncTransform: { dispose(): Promise<void> } | undefined;
 
@@ -65,7 +70,7 @@ export default Plugin.define({
         return publicSettings(settings);
       },
       refresh: async () => {
-        poller?.refreshNow();
+        if (poller) await poller.refreshNow();
         return { ok: true };
       },
       updateModels: async () => {
@@ -74,14 +79,15 @@ export default Plugin.define({
           const { info, models } = buildProvider(catalog, settings.apiKey);
           await modelSyncTransform?.dispose();
           modelSyncTransform = await ctx.provider.transform((editor) => {
-            if (editor.get(info.id)) {
+            const existing = editor.get(info.id);
+            if (existing) {
               editor.update(info.id, (provider) => {
                 provider.name = info.name;
                 provider.activation = info.activation;
                 provider.package = info.package;
                 provider.settings = info.settings;
               });
-              editor.models.set(info.id, models);
+              editor.models.set(info.id, mergeModels(models, existing.models));
             } else {
               editor.add({ info, models });
             }
@@ -124,6 +130,13 @@ export default Plugin.define({
           console.warn("[ockq] catalog cache persist failed", err);
         });
       },
+      initialSeries: seriesCache?.data,
+      initialSeriesFetchedAt: seriesCache?.fetchedAt,
+      onSeries: (series, at) => {
+        void saveSeriesCache(ctx.storage, { fetchedAt: at, data: series }).catch((err) => {
+          console.warn("[ockq] series cache persist failed", err);
+        });
+      },
       listSessions: () => listAllSessions(ctx.session),
     });
 
@@ -131,16 +144,23 @@ export default Plugin.define({
     let localTrigger: ReturnType<typeof setTimeout> | undefined;
     void (async () => {
       try {
-        for await (const event of ctx.event.subscribe({
-          types: ["session.usage.updated", "session.idle"],
+        for await (const _event of ctx.event.subscribe({
+          types: [
+            "session.usage.updated",
+            "session.idle",
+            "session.execution.succeeded",
+            "session.execution.failed",
+            "session.execution.interrupted",
+          ],
           signal: controller.signal,
         })) {
-          if (event.type !== "session.usage.updated" && event.type !== "session.idle") continue;
-          if (localTrigger !== undefined) continue;
-          localTrigger = setTimeout(() => {
-            localTrigger = undefined;
-            poller?.triggerLocal();
-          }, 150);
+          if (localTrigger === undefined) {
+            localTrigger = setTimeout(() => {
+              localTrigger = undefined;
+              poller?.triggerLocal();
+            }, 150);
+          }
+          poller?.triggerQuota();
         }
       } catch (err) {
         if (!controller.signal.aborted) {

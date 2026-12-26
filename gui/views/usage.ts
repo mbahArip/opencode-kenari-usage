@@ -16,7 +16,12 @@ import {
 import { modelCostRp } from "../components/cost";
 import { formatTokens, formatUsd } from "../components/format";
 import type { MessageKey } from "../components/i18n";
-import type { AppContext, PanelMetric, PanelRange } from "../components/state";
+import {
+  type AppContext,
+  type PanelMetric,
+  type PanelRange,
+  updatedLabel,
+} from "../components/state";
 import type {
   CatalogModel,
   ModelPoint,
@@ -64,7 +69,10 @@ function modelRow(
   const background = ui.hex(providerColor(provider));
   const foreground = ui.hex(contrastTextColor(providerColor(provider)));
   const rate = app.usdIdrRate();
-  const kenariModel = usage?.byModel.find((item) => item.model === name);
+  const localId = entry.model.slice(entry.model.indexOf("/") + 1);
+  const kenariModel =
+    usage?.byModel.find((item) => item.model === entry.model || item.model === localId) ??
+    usage?.byModel.find((item) => item.model.slice(item.model.lastIndexOf("/") + 1) === name);
   const catalogModel = catalog.find((item) => item.id === name);
   const rupiah = modelCostRp(entry, kenariModel, catalogModel);
   let costText: string;
@@ -184,10 +192,12 @@ function modelUsageBar(
 function chartBlock(
   app: AppContext,
   series: ReadonlyArray<UsagePoint> | undefined,
+  range: PanelRange,
   metric: PanelMetric,
   values: ReadonlyArray<number>,
   color: HexColor | undefined,
   isEstimated: boolean,
+  seriesFetchedAt: number,
 ): UiNode {
   if (series === undefined) {
     return loadingState(app, SIZE.xl, 160);
@@ -209,10 +219,31 @@ function chartBlock(
     );
   }
   const label = isEstimated ? app.t("panel.metric.estimated") : app.t(METRIC_KEYS[metric]);
+  const notes: UiNode[] = [];
+  if (isEstimated) {
+    notes.push(
+      ui.text(app.t("panel.metric.estimatedNote"), {
+        size: TEXTSIZE.sm,
+        color: "text-weak",
+      }),
+    );
+  }
+  const freshness = updatedLabel(app, seriesFetchedAt);
+  if (freshness) {
+    notes.push(
+      ui.text(app.t("panel.metric.cached", { when: freshness }), {
+        size: TEXTSIZE.sm,
+        color: "text-weaker",
+      }),
+    );
+  }
   return ui.box(
     { pad: SIZE.default, fill: "surface-1", radius: SIZE.default, shadow: "raised", minH: 160 },
     [
       ui.chart({
+        // Keyed per range+metric so the host mounts a fresh native chart when
+        // the bar count changes shape (e.g. 24 hourly → 7 daily bars).
+        key: `ockq:panel-chart-${range}-${metric}`,
         mt: SIZE.xl,
         kind: "bar",
         labels: series.map((point) => point.label),
@@ -227,14 +258,7 @@ function chartBlock(
         w: "full",
         label,
       }),
-      ...(isEstimated
-        ? [
-            ui.text(app.t("panel.metric.estimatedNote"), {
-              size: TEXTSIZE.sm,
-              color: "text-weak",
-            }),
-          ]
-        : []),
+      ...notes,
     ],
   );
 }
@@ -266,12 +290,13 @@ export function renderUsage(view: View, app: AppContext): UiNode {
   const snapshot = app.snapshot();
   const t = app.t;
   if (!snapshot) {
-    return loadingState(app, SIZE["3xl"]);
+    return loadingState(app, SIZE.xl, 160);
   }
   const range = app.uiState.panelRange;
   const slice = sliceForRange(snapshot, range);
   const metric = app.uiState.panelMetric;
   const usage = snapshot.usage[range];
+  const usageMeta = snapshot.usageMeta?.[range];
   const series = snapshot.series[range];
   const parts: Array<ModelRowEntry> = Object.entries(slice.byModel)
     .map(([model, entry]) => ({ model, ...entry }))
@@ -306,6 +331,7 @@ export function renderUsage(view: View, app: AppContext): UiNode {
   const topModel = parts.length > 0 ? parts[0].model : undefined;
   const chartColor =
     topModel === undefined ? undefined : ui.hex(modelColor(topModel, snapshot.catalog));
+  const usageFreshness = updatedLabel(app, usageMeta?.syncedAt);
   let chartValues: ReadonlyArray<number> = [];
   let chartEstimated = false;
   if (series !== undefined) {
@@ -389,13 +415,49 @@ export function renderUsage(view: View, app: AppContext): UiNode {
               }),
             ),
           ),
-          chartBlock(app, series, metric, chartValues, chartColor, chartEstimated),
+          chartBlock(
+            app,
+            series,
+            range,
+            metric,
+            chartValues,
+            chartColor,
+            chartEstimated,
+            snapshot.seriesFetchedAt,
+          ),
+          ...(snapshot.errors.length > 0
+            ? [
+                ui.col({ gap: SIZE.xs, w: "full" }, [
+                  ui.text(t("panel.errors.title"), {
+                    size: TEXTSIZE.sm,
+                    weight: "medium",
+                    color: "status-warning",
+                  }),
+                  ...snapshot.errors.map((error) =>
+                    ui.text(error, { size: TEXTSIZE.sm, color: "text-weak" }),
+                  ),
+                ]),
+              ]
+            : []),
           ui.row({ gap: SIZE.default, wrap: true, w: "full" }, [
             statCard(t("panel.stat.requests"), usage ? String(usage.requests) : "—"),
-            statCard(t("panel.stat.cost"), costText),
+            statCard(
+              usageMeta?.estimated ? t("panel.metric.estimated") : t("panel.stat.cost"),
+              costText,
+            ),
             statCard(t("panel.stat.tokens"), formatTokens(usage ? usage.tokens : slice.tokens)),
             statCard(t("panel.stat.cacheHit"), `${cacheHit}%`),
           ]),
+          ...(usageFreshness
+            ? [
+                ui.text(
+                  t(usageMeta?.estimated ? "panel.usage.estimatedNote" : "panel.usage.syncedNote", {
+                    when: usageFreshness,
+                  }),
+                  { size: TEXTSIZE.sm, color: "text-weaker" },
+                ),
+              ]
+            : []),
         ],
       ),
     ]),

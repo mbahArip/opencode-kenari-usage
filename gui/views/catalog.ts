@@ -1,6 +1,7 @@
 import ui from "@opencode/ui";
 import {
   loadingState,
+  promoText,
   providerIcon,
   readOption,
   SIZE,
@@ -10,13 +11,7 @@ import {
 } from "../components/components";
 import { formatContext } from "../components/format";
 import type { MessageKey } from "../components/i18n";
-import type {
-  AppContext,
-  CatalogColumn,
-  CatalogSort,
-  CatalogSortDir,
-  CatalogView,
-} from "../components/state";
+import type { AppContext, CatalogColumn, CatalogSort, CatalogSortDir } from "../components/state";
 import type { CatalogModel } from "../components/types";
 
 const SORT_COLUMNS: ReadonlyArray<CatalogColumn> = [
@@ -78,63 +73,93 @@ function sortModels(
   return list;
 }
 
-function promoText(
-  app: AppContext,
-  model: CatalogModel,
-): { readonly label: string; readonly onSale: boolean } {
-  if (model.discountPct !== undefined) {
-    return { label: app.t("catalog.onDiscount", { pct: model.discountPct }), onSale: true };
-  }
-  if (model.promoTeaser !== undefined) {
-    return { label: model.promoTeaser, onSale: true };
-  }
-  return { label: "-", onSale: false };
-}
-
 function selectModel(app: AppContext, models: ReadonlyArray<CatalogModel>, id: string): void {
   const model = models.find((entry) => entry.id === id);
   if (!model) {
     app.toast.Error(app.t("catalog.failedSelect", { id }));
     return;
   }
-  app.composer.SetModel("kenari", model.id, "default");
+  app.composer.SetModel("kenari", model.id);
   app.fireUi();
 }
 
-function viewButton(app: AppContext, target: CatalogView, current: CatalogView): UiNode {
-  const label = app.t(target === "table" ? "catalog.view.table" : "catalog.view.rows");
-  return ui.button({
-    key: `ockq:panel-view-${target}`,
-    text: label,
-    variant: current === target ? "neutral" : "ghost",
-    size: "small",
-    onPress: () => {
-      app.uiState.catalogView = target;
-      app.fireUi();
-    },
-  });
-}
-
-function modelListRow(app: AppContext, model: CatalogModel): UiNode {
+function modelListRow(app: AppContext, model: CatalogModel, isModelSelected: boolean): UiNode {
   const promo = promoText(app, model);
   const badges: UiNode[] = [];
   if (model.free) {
-    badges.push(ui.badge({ text: app.t("catalog.badge.free"), variant: "success" }));
+    badges.push(
+      ui.row(
+        {
+          px: SIZE.sm,
+          py: SIZE.xs,
+          radius: SIZE.default,
+          gap: SIZE.default,
+          fill: "status-success-bg",
+          shadow: "raised",
+        },
+        [
+          ui.text(app.t("catalog.badge.free"), {
+            size: TEXTSIZE.sm,
+            color: "status-success",
+          }),
+        ],
+      ),
+    );
   } else if (model.included) {
-    badges.push(ui.badge({ text: app.t("catalog.badge.included"), variant: "accent" }));
+    badges.push(
+      ui.row(
+        {
+          px: SIZE.sm,
+          py: SIZE.xs,
+          radius: SIZE.default,
+          gap: SIZE.default,
+          fill: "status-warning-bg",
+          shadow: "raised",
+        },
+        [
+          ui.text(app.t("catalog.badge.included"), {
+            size: TEXTSIZE.sm,
+            color: "status-warning",
+          }),
+        ],
+      ),
+    );
   }
   if (promo.onSale) {
-    badges.push(ui.badge({ text: promo.label, variant: "warning" }));
+    badges.push(
+      ui.row(
+        {
+          px: SIZE.sm,
+          py: SIZE.xs,
+          radius: SIZE.default,
+          gap: SIZE.default,
+          fill: "status-info-bg",
+          shadow: "raised",
+        },
+        [
+          ui.text(promo.label, {
+            size: TEXTSIZE.sm,
+            color: "status-info",
+          }),
+        ],
+      ),
+    );
   }
   return ui.box(
     {
       label: model.name,
       cursor: "pointer",
+      selected: isModelSelected,
       hover: "surface-hover",
-      radius: SIZE.default,
+      press: "surface-press",
+      radius: SIZE.sm,
       px: SIZE.default,
       py: SIZE.sm,
-      onPress: () => selectModel(app, [model], model.id),
+      w: "full",
+      onPress: () => {
+        if (isModelSelected) return;
+        selectModel(app, [model], model.id);
+      },
     },
     [
       ui.col({ gap: SIZE.xs, w: "full" }, [
@@ -174,6 +199,9 @@ export function renderCatalog(view: View, app: AppContext): UiNode {
   );
   const visible = sortModels(filtered, sort, app.language());
 
+  const selected = app.composer.Model();
+  const selectedModelId = selected?.providerId === "kenari" ? selected.modelId : undefined;
+
   const children: UiNode[] = [];
 
   children.push(
@@ -200,100 +228,191 @@ export function renderCatalog(view: View, app: AppContext): UiNode {
         }),
       ],
     ),
+    ui.col(
+      {
+        px: SIZE.lg,
+        gap: SIZE.default,
+      },
+      [
+        ui.frame(
+          {
+            direction: "row",
+            gap: SIZE.sm,
+            wrap: true,
+            w: "full",
+            cols: 2,
+            fill: "surface-1",
+            pad: SIZE.sm,
+            radius: SIZE.default,
+            shadow: "raised",
+          },
+          [
+            ui.button({
+              key: `ockq:panel-catalog-view-table`,
+              text: t("catalog.view.table"),
+              variant: catalogView === "table" ? "neutral" : "ghost",
+              size: "small",
+              onPress: () => {
+                app.uiState.catalogView = "table";
+                app.fireUi();
+              },
+            }),
+            ui.button({
+              key: `ockq:panel-catalog-view-rows`,
+              text: t("catalog.view.rows"),
+              variant: catalogView === "rows" ? "neutral" : "ghost",
+              size: "small",
+              onPress: () => {
+                app.uiState.catalogView = "rows";
+                app.fireUi();
+              },
+            }),
+          ],
+        ),
+      ],
+    ),
   );
 
-  children.push(
-    ui.row({ gap: SIZE.sm, wrap: true, align: "center", w: "full", cols: 4 }, [
-      ui.badge({
-        text: t("catalog.summary.total", { count: allModels.length }),
-        variant: "neutral",
-        standard: true,
-      }),
-      ui.badge({
-        text: t("catalog.summary.included", {
-          count: allModels.filter((model) => model.included).length,
-        }),
-        variant: "accent",
-        standard: true,
-      }),
-      ui.badge({
-        text: t("catalog.summary.free", { count: allModels.filter((model) => model.free).length }),
-        variant: "success",
-        standard: true,
-      }),
-      ui.badge({
-        text: t("catalog.summary.promo", {
-          count: allModels.filter(
-            (model) => model.discountPct !== undefined || model.promoTeaser !== undefined,
-          ).length,
-        }),
-        variant: "warning",
-        standard: true,
-      }),
-    ]),
-  );
+  const content: UiNode[] = [];
 
   children.push(
-    ui.field({
-      key: "ockq:panel-search",
-      editor: app.searchEditor,
-      placeholder: t("catalog.searchPlaceholder"),
-      icon: "magnifying-glass",
-      clearable: true,
-      size: "large",
-      w: "full",
-      label: t("catalog.search"),
-      disabled: allModels.length === 0 || !snapshot.ready,
-    }),
+    ui.row(
+      {
+        px: SIZE.lg,
+        w: "full",
+      },
+      [
+        ui.field({
+          key: "ockq:panel-search",
+          editor: app.searchEditor,
+          placeholder: t("catalog.searchPlaceholder"),
+          icon: "magnifying-glass",
+          clearable: true,
+          size: "large",
+          w: "full",
+          label: t("catalog.search"),
+          disabled: allModels.length === 0 || !snapshot.ready,
+        }),
+      ],
+    ),
   );
 
   if (allModels.length === 0) {
-    children.push(
+    content.push(
       snapshot.ready
         ? ui.col(
-            { align: "center", justify: "center", gap: SIZE.default, pad: SIZE.xl, w: "full" },
+            {
+              align: "center",
+              justify: "center",
+              gap: SIZE.lg,
+              pad: SIZE.xl,
+              minH: 160,
+              radius: SIZE.default,
+              fill: "surface-1",
+              shadow: "raised",
+            },
             [
-              ui.icon("circle-exclamation"),
+              ui.icon("circle-exclamation", { color: "text-weak", size: TEXTSIZE["4xl"] }),
               ui.text(t("catalog.empty"), { size: TEXTSIZE.default, color: "text-weak" }),
             ],
           )
-        : loadingState(app),
+        : loadingState(app, SIZE.xl, 160),
+    );
+
+    children.push(
+      ui.col(
+        {
+          px: SIZE.lg,
+          gap: SIZE.default,
+        },
+        content,
+      ),
     );
     return ui.col({ gap: SIZE["2xl"], w: "full" }, [sectionCard(children)]);
   }
 
   if (visible.length === 0) {
+    content.push(
+      ui.col(
+        {
+          align: "center",
+          justify: "center",
+          gap: SIZE.lg,
+          pad: SIZE.xl,
+          minH: 160,
+          radius: SIZE.default,
+          fill: "surface-1",
+          shadow: "raised",
+        },
+        [
+          ui.icon("circle-exclamation", { color: "text-weak", size: TEXTSIZE["4xl"] }),
+          ui.text(t("catalog.noMatch"), { size: TEXTSIZE.default, color: "text-weak" }),
+        ],
+      ),
+    );
     children.push(
-      ui.col({ align: "center", justify: "center", gap: SIZE.default, pad: SIZE.xl, w: "full" }, [
-        ui.icon("circle-exclamation"),
-        ui.text(t("catalog.noMatch"), { size: TEXTSIZE.default, color: "text-weak" }),
-      ]),
+      ui.col(
+        {
+          px: SIZE.lg,
+          gap: SIZE.default,
+        },
+        content,
+      ),
     );
     return ui.col({ gap: SIZE["2xl"], w: "full" }, [sectionCard(children)]);
   }
 
-  children.push(
-    ui.row({ align: "center", justify: "between", gap: SIZE.default, w: "full" }, [
-      ui.row({ align: "center", gap: SIZE.sm }, [
-        viewButton(app, "table", catalogView),
-        viewButton(app, "rows", catalogView),
-      ]),
-      ui.text(t("catalog.count", { count: visible.length }), {
-        size: TEXTSIZE.default,
-        color: "text-weak",
-        tabular: true,
-      }),
-    ]),
-  );
-
   if (catalogView === "rows") {
+    content.push(
+      ui.frame(
+        {
+          direction: "col",
+          fill: "surface-1",
+          radius: SIZE.default,
+          minH: 160,
+          w: "full",
+          h: "full",
+          shadow: "raised",
+          gap: SIZE.default,
+        },
+        [
+          ui.col(
+            {
+              radius: SIZE.default,
+              clip: true,
+              scrollY: true,
+              maxH: 500,
+              fill: "bg-base",
+              shadow: "raised",
+              w: "full",
+              pad: SIZE.sm,
+            },
+
+            visible.map((model) => modelListRow(app, model, model.id === selectedModelId)),
+          ),
+          ui.row(
+            {
+              gap: SIZE.sm,
+              pad: SIZE.sm,
+            },
+            [
+              ui.icon("info", { color: "text-weak" }),
+              ui.text(t("catalog.quickSwitch"), {
+                color: "text-weak",
+              }),
+            ],
+          ),
+        ],
+      ),
+    );
     children.push(
-      ui.box({ scrollY: true, maxH: 512, w: "full" }, [
-        ui.col(
-          { gap: SIZE.xs, w: "full" },
-          visible.map((model) => modelListRow(app, model)),
-        ),
-      ]),
+      ui.col(
+        {
+          px: SIZE.lg,
+          gap: SIZE.default,
+        },
+        content,
+      ),
     );
     return ui.col({ gap: SIZE.default, w: "full" }, [sectionCard(children)]);
   }
@@ -330,6 +449,14 @@ export function renderCatalog(view: View, app: AppContext): UiNode {
       align: "start",
     },
     {
+      key: "promo",
+      title: t(SORT_KEYS.promo),
+      width: 48,
+      minW: 48,
+      align: "center",
+      sortable: true,
+    },
+    {
       key: "input",
       title: t(SORT_KEYS.input),
       width: 128,
@@ -356,43 +483,84 @@ export function renderCatalog(view: View, app: AppContext): UiNode {
       mono: true,
       sortable: true,
     },
-    {
-      key: "promo",
-      title: t(SORT_KEYS.promo),
-      width: 72,
-      minW: 72,
-      align: "center",
-      sortable: true,
-    },
   ];
 
-  children.push(
-    ui.box({ scrollY: true, scrollX: true, maxH: 512, w: "full" }, [
-      ui.table({
-        key: "ockq:panel-table",
-        columns,
-        rows,
-        rowKey: "id",
-        sortKey: sort.column,
-        sortDir: sort.direction,
-        striped: true,
-        stickyHeader: true,
+  content.push(
+    ui.frame(
+      {
+        direction: "col",
+        fill: "surface-1",
+        radius: SIZE.default,
+        minH: 160,
         w: "full",
-        label: t("catalog.title"),
-        onSort: view.Handler((event) => {
-          const column = readOption(event.key, SORT_COLUMNS);
-          if (!column) {
-            return;
-          }
-          const direction = readOption(event.dir, SORT_DIRS) ?? "asc";
-          app.uiState.catalogSort = { column, direction };
-          app.fireUi();
-        }),
-        onRowPress: (event) => {
-          if (event.key) selectModel(app, allModels, event.key);
-        },
-      }),
-    ]),
+        h: "full",
+        shadow: "raised",
+        gap: SIZE.default,
+      },
+      [
+        ui.box(
+          {
+            radius: SIZE.default,
+            clip: true,
+            scrollY: true,
+            scrollX: true,
+            maxH: 500,
+            fill: "surface-selected",
+            shadow: "raised",
+            w: "full",
+          },
+          [
+            ui.table({
+              key: "ockq:panel-table",
+              columns,
+              rows,
+              rowKey: "id",
+              selectedKey: selectedModelId,
+              sortKey: sort.column,
+              sortDir: sort.direction,
+              striped: true,
+              stickyHeader: true,
+              w: "full",
+              label: t("catalog.title"),
+              onSort: view.Handler((event) => {
+                const column = readOption(event.key, SORT_COLUMNS);
+                if (!column) {
+                  return;
+                }
+                const direction = readOption(event.dir, SORT_DIRS) ?? "asc";
+                app.uiState.catalogSort = { column, direction };
+                app.fireUi();
+              }),
+              onRowPress: (event) => {
+                if (event.key) selectModel(app, allModels, event.key);
+              },
+            }),
+          ],
+        ),
+        ui.row(
+          {
+            gap: SIZE.sm,
+            pad: SIZE.sm,
+          },
+          [
+            ui.icon("info", { color: "text-weak" }),
+            ui.text(t("catalog.quickSwitch"), {
+              color: "text-weak",
+            }),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  children.push(
+    ui.col(
+      {
+        px: SIZE.lg,
+        gap: SIZE.default,
+      },
+      content,
+    ),
   );
 
   return ui.col({ gap: SIZE.default, w: "full" }, [sectionCard(children)]);

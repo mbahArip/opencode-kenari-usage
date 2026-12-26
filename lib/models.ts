@@ -30,10 +30,10 @@ function buildModel(providerID: Provider.ID, model: CatalogModel, usdIdrRate: nu
       ? { input: 0, output: 0, cache: { read: 0, write: 0 } }
       : { input, output: outputCost, cache: { read: cacheRead, write: cacheWrite } },
   );
-  // const variants = model.reasoningOptions.map((level) => ({
-  //   id: Model.VariantID.make(level),
-  //   settings: { reasoningEffort: level },
-  // }));
+  const variants = model.reasoningOptions.map((level) => ({
+    id: Model.VariantID.make(level),
+    settings: { reasoningEffort: level },
+  }));
   return {
     ...base,
     name: model.name,
@@ -45,7 +45,7 @@ function buildModel(providerID: Provider.ID, model: CatalogModel, usdIdrRate: nu
       input: model.inputModalities.length > 0 ? [...model.inputModalities] : ["text"],
       output: model.outputModalities.length > 0 ? [...model.outputModalities] : ["text"],
     },
-    // variants,
+    variants,
   };
 }
 
@@ -64,4 +64,21 @@ export function buildProvider(catalog: CatalogData, apiKey: string): BuiltProvid
   };
   const models = catalog.models.map((model) => buildModel(providerID, model, catalog.usdIdrRate));
   return { info, models };
+}
+
+/**
+ * Merges catalog models over an existing inventory, preserving user-defined
+ * entries (e.g. `route/<name>` or `byok/<provider>/<model>` ids from
+ * opencode.json) whose ids are absent from the catalog. On id collision the
+ * catalog model wins, since sync means "catalog is the source of truth".
+ */
+export function mergeModels(
+  fresh: ReadonlyArray<Model.Info>,
+  existing: ReadonlyMap<string, Model.Info> | ReadonlyArray<Model.Info>,
+): Model.Info[] {
+  const freshIds = new Set(fresh.map((model) => String(model.id)));
+  const kept = (existing instanceof Map ? [...existing.values()] : [...existing]).filter(
+    (model) => !freshIds.has(String(model.id)),
+  );
+  return [...fresh, ...kept];
 }

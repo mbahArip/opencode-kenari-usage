@@ -294,3 +294,16 @@ export function splitModelKey(model: string): { provider: string; name: string }
   if (slash < 0) return { provider: "unknown", name: model };
   return { provider: model.slice(0, slash), name: model.slice(slash + 1) };
 }
+
+export function promoText(
+  app: AppContext,
+  model: CatalogModel,
+): { readonly label: string; readonly onSale: boolean } {
+  if (model.discountPct !== undefined) {
+    return { label: app.t("catalog.onDiscount", { pct: model.discountPct }), onSale: true };
+  }
+  if (model.promoTeaser !== undefined) {
+    return { label: model.promoTeaser, onSale: true };
+  }
+  return { label: "-", onSale: false };
+}

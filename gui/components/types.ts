@@ -161,8 +161,14 @@ export interface UsageSlice {
 
 export interface UsageSummary {
   readonly today: UsageSlice;
+  readonly last24h: UsageSlice;
   readonly last7d: UsageSlice;
   readonly last30d: UsageSlice;
+}
+
+export interface UsageMeta {
+  readonly syncedAt: number;
+  readonly estimated: boolean;
 }
 
 export interface CatalogPricing {
@@ -206,12 +212,15 @@ export interface CatalogFreeTier {
 export interface SnapshotPayload {
   readonly ready: boolean;
   readonly fetchedAt: number;
+  readonly quotaFetchedAt: number;
+  readonly seriesFetchedAt: number;
   readonly errors: ReadonlyArray<string>;
   readonly settings: PublicSettings;
   readonly plan?: PlanPayload;
   readonly coupon?: KenariCoupon;
   readonly balance?: KenariBalance;
   readonly usage: Partial<Record<UsageRange, UsageBlock>>;
+  readonly usageMeta?: Partial<Record<UsageRange, UsageMeta>>;
   readonly series: Partial<Record<UsageRange, ReadonlyArray<UsagePoint>>>;
   readonly localUsage: UsageSummary;
   readonly catalog: ReadonlyArray<CatalogModel>;

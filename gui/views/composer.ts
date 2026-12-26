@@ -1,6 +1,7 @@
 import ui from "@opencode/ui";
 import {
   KENARI_ICON,
+  promoText,
   QUOTA_TONE_COLOR,
   quotaFillFraction,
   quotaFillPct,
@@ -42,7 +43,7 @@ function usageIndicator(app: AppContext, which: "week" | "month"): UiNode | null
       : ui.col(
           {
             align: "center",
-            px: SIZE.sm,
+            px: SIZE.default,
             py: SIZE["2xs"],
             radius: SIZE.default,
             gap: SIZE["2xs"],
@@ -109,7 +110,7 @@ function usageIndicator(app: AppContext, which: "week" | "month"): UiNode | null
       : ui.col(
           {
             align: "center",
-            px: SIZE.sm,
+            px: SIZE.default,
             py: SIZE["2xs"],
             radius: SIZE.default,
             gap: SIZE["2xs"],
@@ -156,6 +157,9 @@ function mascotAnimation(state: MascotState, app: AppContext) {
       key: `ockq:animation-${state}`,
       src: `animations/kenari-${state}.gif`,
       h: SIZE["3xl"],
+      pin: {
+        bottom: SIZE["2xs"],
+      },
     }),
     ui.text(mascotTooltipKey(state, variant, app)),
   ]);
@@ -338,6 +342,7 @@ export function renderComposerToolbar(_view: View, app: AppContext) {
       ui.text("Video"),
     ]),
   ];
+  const promo = promoText(app, currentModel);
 
   return ui.row({}, [
     ui.row({ align: "center", justify: "end", gap: SIZE.default, grow: 1 }, [
@@ -347,7 +352,7 @@ export function renderComposerToolbar(_view: View, app: AppContext) {
           gap: SIZE.sm,
         },
         [
-          ...(currentModel.discountPct
+          ...(promo.onSale
             ? [
                 ui.row(
                   {
@@ -359,7 +364,7 @@ export function renderComposerToolbar(_view: View, app: AppContext) {
                     shadow: "raised",
                   },
                   [
-                    ui.text(`${currentModel.discountPct}% Off`, {
+                    ui.text(promo.label, {
                       size: TEXTSIZE.sm,
                       color: "status-info",
                     }),

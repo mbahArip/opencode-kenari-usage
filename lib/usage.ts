@@ -25,6 +25,7 @@ export interface UsageSlice {
 
 export interface UsageSummary {
   today: UsageSlice;
+  last24h: UsageSlice;
   last7d: UsageSlice;
   last30d: UsageSlice;
 }
@@ -91,6 +92,7 @@ const DAY_MS = 86_400_000;
 export function summarize(sessions: Array<SessionLike>, now = Date.now()): UsageSummary {
   const summary: UsageSummary = {
     today: emptySlice(),
+    last24h: emptySlice(),
     last7d: emptySlice(),
     last30d: emptySlice(),
   };
@@ -102,6 +104,7 @@ export function summarize(sessions: Array<SessionLike>, now = Date.now()): Usage
     if (created > now) continue;
     if (created >= now - 30 * DAY_MS) addSession(summary.last30d, s);
     if (created >= now - 7 * DAY_MS) addSession(summary.last7d, s);
+    if (created >= now - DAY_MS) addSession(summary.last24h, s);
     if (created >= todayMs) addSession(summary.today, s);
   }
   return summary;

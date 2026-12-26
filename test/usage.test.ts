@@ -34,6 +34,7 @@ describe("summarize", () => {
       now,
     );
     expect(summary.today.sessions).toBe(1);
+    expect(summary.last24h.sessions).toBe(1);
     expect(summary.last7d.sessions).toBe(2);
     expect(summary.last30d.sessions).toBe(3);
     expect(summary.today.cost).toBe(1);
@@ -42,6 +43,7 @@ describe("summarize", () => {
   });
   test("future sessions skipped", () => {
     const summary = summarize([session(now + 60_000)], now);
+    expect(summary.last24h.sessions).toBe(0);
     expect(summary.last30d.sessions).toBe(0);
   });
 });

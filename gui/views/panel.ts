@@ -23,15 +23,19 @@ export function renderPanel(view: View, app: AppContext): UiNode {
           size: TEXTSIZE.sm,
           color: "text-weak",
         }),
-        ui.tooltip({}, [
-          ui.iconButton({
-            key: "ockq:panel-refresh",
-            icon: "refresh",
-            label: t("action.refresh"),
-            onPress: () => app.refresh(),
-          }),
-          ui.text(t("action.refresh")),
-        ]),
+        ...(app.isRefreshing()
+          ? [ui.loader({ size: TEXTSIZE.lg })]
+          : [
+              ui.tooltip({}, [
+                ui.iconButton({
+                  key: "ockq:panel-refresh",
+                  icon: "refresh",
+                  label: t("action.refresh"),
+                  onPress: () => app.refresh(),
+                }),
+                ui.text(t("action.refresh")),
+              ]),
+            ]),
       ]),
     ],
   );

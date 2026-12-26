@@ -82,6 +82,9 @@ const kenariLike: KenariData = {
   localUsage: summarize([]),
   errors: [],
   fetchedAt: 1790000000000,
+  quotaFetchedAt: 1790000000000,
+  usageSyncedAt: 1790000000000,
+  seriesFetchedAt: 1790000000000,
   ready: true,
 };
 
@@ -90,6 +93,12 @@ describe("snapshot contract", () => {
     const snapshot = buildSnapshot(DEFAULT_SETTINGS, kenariLike, 1790000000000);
     expect(snapshot.ready).toBe(true);
     expect(snapshot.fetchedAt).toBe(1790000000000);
+    expect(snapshot.quotaFetchedAt).toBe(1790000000000);
+    expect(snapshot.seriesFetchedAt).toBe(1790000000000);
+    expect(snapshot.usageMeta?.["24h"]).toEqual({
+      syncedAt: 1790000000000,
+      estimated: false,
+    });
     expect(snapshot.usage["24h"]?.requests).toBe(13);
     expect(snapshot.series["24h"]?.length).toBe(2);
     expect(snapshot.balance?.availableRp).toBeCloseTo(24998.5);
@@ -106,11 +115,15 @@ describe("snapshot contract", () => {
         localUsage: summarize([]),
         errors: ["kenari api key is not set — add it in Settings"],
         fetchedAt: 0,
+        quotaFetchedAt: 0,
+        usageSyncedAt: 0,
+        seriesFetchedAt: 0,
         ready: true,
       },
       1790000000000,
     );
     expect(snapshot.usage["24h"]).toBeUndefined();
+    expect(snapshot.usageMeta).toBeUndefined();
     expect(snapshot.errors[0]).toContain("api key");
     expect(snapshot.ready).toBe(true);
   });

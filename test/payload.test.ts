@@ -13,6 +13,9 @@ function baseData(overrides: Partial<KenariData> = {}): KenariData {
     localUsage: summarize([]),
     errors: [],
     fetchedAt: NOW,
+    quotaFetchedAt: NOW,
+    usageSyncedAt: NOW,
+    seriesFetchedAt: NOW,
     ready: true,
     ...overrides,
   };
@@ -99,5 +102,37 @@ describe("buildSnapshot", () => {
     expect(snapshot.settings.currency).toBe("USD");
     expect(snapshot.localUsage.today.tokens).toBe(0);
     expect(snapshot.notifications).toEqual({ active: [], history: [], lastSeenAt: 0 });
+  });
+
+  test("forwards the series fetch timestamp", () => {
+    const snapshot = buildSnapshot(
+      DEFAULT_SETTINGS,
+      baseData({ seriesFetchedAt: NOW - 60_000 }),
+      NOW,
+    );
+    expect(snapshot.seriesFetchedAt).toBe(NOW - 60_000);
+  });
+
+  test("forwards quota fetch time and usage sync metadata", () => {
+    const snapshot = buildSnapshot(
+      DEFAULT_SETTINGS,
+      baseData({
+        quotaFetchedAt: NOW - 10_000,
+        usage: {
+          today: {
+            requests: 1,
+            input: 0,
+            tokens: 0,
+            cached: 0,
+            costRp: 1,
+            catalogRp: 1,
+            byModel: [],
+          },
+        },
+      }),
+      NOW,
+    );
+    expect(snapshot.quotaFetchedAt).toBe(NOW - 10_000);
+    expect(snapshot.usageMeta?.today).toEqual({ syncedAt: NOW, estimated: false });
   });
 });

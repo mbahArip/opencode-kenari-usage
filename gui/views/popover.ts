@@ -12,7 +12,7 @@ import {
 } from "../components/components";
 import { formatElapsed, formatTokens } from "../components/format";
 import type { MessageKey } from "../components/i18n";
-import type { AppContext } from "../components/state";
+import { type AppContext, updatedLabel } from "../components/state";
 import type { PaceStatus, UsageRange, WeeklyResetStatus, WindowPayload } from "../components/types";
 
 const RANGES: ReadonlyArray<UsageRange> = ["today", "24h", "7d", "30d"];
@@ -334,6 +334,8 @@ export function renderPopover(view: View, app: AppContext): UiNode {
   const t = app.t;
   const range = app.uiState.popoverRange;
   const usage = snapshot.usage[range];
+  const usageMeta = snapshot.usageMeta?.[range];
+  const usageFreshness = updatedLabel(app, usageMeta?.syncedAt);
   const plan = snapshot.plan;
 
   const children: UiNode[] = [];
@@ -435,17 +437,34 @@ export function renderPopover(view: View, app: AppContext): UiNode {
         stat(t("stats.cacheHit"), cacheHit),
       ]),
       ui.row({ gap: SIZE.default, wrap: true, w: "full", cols: 2 }, [
-        stat(t("stats.price"), app.money(usage?.costRp ?? 0)),
+        stat(
+          t(usageMeta?.estimated ? "stats.priceEstimated" : "stats.price"),
+          app.money(usage?.costRp ?? 0),
+        ),
         stat(
           t("stats.saved"),
           app.money(Math.max(0, (usage?.catalogRp ?? 0) - (usage?.costRp ?? 0))),
         ),
       ]),
+      ...(usageFreshness
+        ? [
+            ui.text(
+              t(usageMeta?.estimated ? "panel.usage.estimatedNote" : "panel.usage.syncedNote", {
+                when: usageFreshness,
+              }),
+              { size: TEXTSIZE.sm, color: "text-weaker" },
+            ),
+          ]
+        : []),
     ]),
   );
 
   // Quota sections
   if (plan?.windows.week || plan?.windows.month) {
+    const quotaAt = snapshot.quotaFetchedAt > 0 ? snapshot.quotaFetchedAt : snapshot.fetchedAt;
+    const quotaFreshness = updatedLabel(app, quotaAt);
+    const quotaStale =
+      quotaAt > 0 && app.now() - quotaAt > 2 * snapshot.settings.refreshSeconds * 1000;
     children.push(
       ui.col({ gap: SIZE.default }, [
         ui.row(
@@ -456,10 +475,25 @@ export function renderPopover(view: View, app: AppContext): UiNode {
             align: "center",
           },
           [
-            ui.text("Quota", {
-              size: TEXTSIZE.xl,
-              weight: "semibold",
-            }),
+            ui.col({ gap: SIZE["2xs"] }, [
+              ui.text("Quota", {
+                size: TEXTSIZE.xl,
+                weight: "semibold",
+              }),
+              ...(quotaFreshness
+                ? [
+                    ui.text(
+                      quotaStale
+                        ? app.t("pace.withStale", { text: quotaFreshness, stale: t("pace.stale") })
+                        : quotaFreshness,
+                      {
+                        size: TEXTSIZE.sm,
+                        color: quotaStale ? "status-warning" : "text-weaker",
+                      },
+                    ),
+                  ]
+                : []),
+            ]),
             ...(snapshot.plan?.weeklyReset
               ? [
                   ui.tooltip({}, [

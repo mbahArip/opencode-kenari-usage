@@ -82,6 +82,7 @@ export interface AppContext {
   ) => Promise<PublicSettings | undefined>;
   readonly updateModels: () => Promise<void>;
   readonly isUpdatingModels: () => boolean;
+  readonly isRefreshing: () => boolean;
   readonly markNotificationsSeen: () => void;
 }
 
@@ -168,12 +169,13 @@ export function createState(ctx: WindowContext): AppState {
   let refreshing = false;
   let refreshQueued = false;
   let updatingModels = false;
+  let manualRefreshing = false;
 
   const uiState: UiState = {
     popoverRange: "24h",
     panelRange: "7d",
     panelMetric: "requests",
-    panelTab: "models",
+    panelTab: "usage",
     catalogSort: { column: "rank", direction: "asc" },
     catalogView: "table",
     expandedModels: false,
@@ -274,11 +276,22 @@ export function createState(ctx: WindowContext): AppState {
   }
 
   function refresh(): void {
+    if (manualRefreshing) return;
+    manualRefreshing = true;
+    uiSignal.Fire();
     void (async () => {
       try {
-        await Server.RpcAsync("ockq", "refresh", {});
+        const res = await Server.RpcAsync<unknown>("ockq", "refresh", {});
+        if (!res.ok) {
+          Toast.Error(t("error.title"), res.error ?? `HTTP ${res.status}`);
+        }
       } catch (err) {
-        loadError = err instanceof Error ? err.message : String(err);
+        const message = err instanceof Error ? err.message : String(err);
+        loadError = message;
+        Toast.Error(t("error.title"), message);
+      } finally {
+        manualRefreshing = false;
+        uiSignal.Fire();
       }
       await refreshSnapshot();
     })();
@@ -310,7 +323,7 @@ export function createState(ctx: WindowContext): AppState {
     const confirmed = await Dialog.ConfirmAsync({
       title: t("catalog.confirmTitle"),
       body: t("catalog.confirmBody", { count }),
-
+      destructive: true,
       confirmLabel: t("catalog.confirm"),
       cancelLabel: t("catalog.cancel"),
     });
@@ -401,6 +414,7 @@ export function createState(ctx: WindowContext): AppState {
       saveSettings,
       updateModels,
       isUpdatingModels: () => updatingModels,
+      isRefreshing: () => manualRefreshing,
       markNotificationsSeen,
     },
   };
