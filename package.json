@@ -1,13 +1,34 @@
 {
-  "name": "ockq",
+  "name": "oc-kenari-usage",
+  "version": "1.0.0",
+  "description": "Kenari quota, usage and model catalog plugin for OpenCode.",
   "type": "module",
   "private": true,
+  "license": "MIT",
+  "author": "Arief Rachmawan",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mbahArip/opencode-kenari-usage.git"
+  },
+  "homepage": "https://github.com/mbahArip/opencode-kenari-usage#readme",
+  "bugs": {
+    "url": "https://github.com/mbahArip/opencode-kenari-usage/issues"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "kenari",
+    "quota",
+    "usage"
+  ],
   "files": [
     "lib",
     "types",
     "index.ts",
     "rpc.ts",
-    "gui"
+    "gui",
+    "LICENSE",
+    "README.md"
   ],
   "exports": {
     ".": "./index.ts",
@@ -22,16 +43,12 @@
     "check": "biome check --write .",
     "backtest": "bun scripts/backtest.ts",
     "icon:sync": "bun scripts/sync-icon.ts",
-    "hooks:install": "git config core.hooksPath .githooks",
-    "prepare": "git config core.hooksPath .githooks"
+    "hooks:install": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.6",
     "@types/bun": "latest",
     "@types/node": "^26.6.6",
-    "typescript": "^7"
-  },
-  "peerDependencies": {
     "typescript": "^7"
   },
   "dependencies": {

@@ -1,0 +1,21 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Lint and format check
+        run: bunx biome check .
+      - name: Tests
+        run: bun test
+      - name: GUI typecheck
+        run: bunx tsc --noEmit -p gui/tsconfig.json
