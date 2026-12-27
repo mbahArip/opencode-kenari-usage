@@ -15,7 +15,7 @@ import { buildSnapshot, type KenariData } from "./lib/payload.js";
 import { createPoller, type Poller } from "./lib/poller.js";
 import { loadSeriesCache, saveSeriesCache } from "./lib/series-cache.js";
 import { listAllSessions, summarize } from "./lib/usage.js";
-import { Ockq } from "./rpc.js";
+import { Ocku } from "./rpc.js";
 import type { Settings } from "./types/config.js";
 import { SettingsPatch } from "./types/config.js";
 import type { NoticeState } from "./types/index.js";
@@ -68,7 +68,7 @@ export default Plugin.define({
       await registration.events.emit("dataChanged", { at: Date.now() });
     }
 
-    const registration = await ctx.rpc.register(Ockq, {
+    const registration = await ctx.rpc.register(Ocku, {
       snapshot: async () => {
         const data = poller ? poller.getData() : EMPTY_DATA;
         return strip(buildSnapshot(settings, { ...data, notices, version }));

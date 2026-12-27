@@ -149,7 +149,7 @@ const en = {
   "catalog.failedSelect": "Can't find model {{id}}",
   "catalog.quickSwitch": "You can click the model to quick switch",
 
-  "settings.title": "kenari",
+  "settings.title": "kenari Usage",
   "settings.description": "Quota, usage and model catalog for your kenari account.",
   "settings.group.account": "Account",
   "settings.group.display": "Display",
@@ -385,7 +385,7 @@ const id: Record<MessageKey, string> = {
   "catalog.failedSelect": "Model {{id}} tidak ditemukan",
   "catalog.quickSwitch": "Klik model untuk beralih cepat",
 
-  "settings.title": "kenari",
+  "settings.title": "kenari Usage",
   "settings.description": "Kuota, pemakaian, dan katalog model untuk akun kenari kamu.",
   "settings.group.account": "Akun",
   "settings.group.display": "Tampilan",

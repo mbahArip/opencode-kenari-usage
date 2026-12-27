@@ -10,85 +10,98 @@ https://github.com/user-attachments/assets/placeholder-promo-video
 
 ## Install
 
-Requires OpenCode 2.x with plugin support; the composer pill, popovers and right panel need OpenCode Desktop.
+Requires OpenCode 2.x. The composer pill, popovers and right panel need OpenCode Desktop.
+
+**1. Install the plugin** (pick one):
 
 ```sh
 opencode plugin add oc-kenari-usage
 ```
 
-Or pin a version, or follow `main` from GitHub:
+```sh
+# Pin a version
+opencode plugin add oc-kenari-usage@1.1.0
+```
 
 ```sh
-opencode plugin add oc-kenari-usage@1.1.0
+# Or follow main from GitHub
 opencode plugin add github:mbahArip/opencode-kenari-usage#main
 ```
 
-Or in config:
+Or add it to config (`~/.config/opencode/opencode.jsonc` for global, or a project `opencode.jsonc`):
 
 ```jsonc
-// ~/.config/opencode/opencode.jsonc
 {
   "plugins": ["oc-kenari-usage"]
 }
 ```
 
-SSH works too: `opencode plugin add git+ssh://git@github.com/mbahArip/opencode-kenari-usage.git#main`.
+**2. Add your API key.** Open OpenCode Desktop → **Settings → kenari Usage** → paste a `kn-…` key from the [kenari dashboard](https://kenari.id/keys) and save. [Get a key here](https://kenari.id/keys) if you don't have one yet.
 
-For local development, clone the repo and point at the directory instead:
+**3. Done.** The composer pill shows your weekly/monthly quota, the popover shows usage stats, and the right panel has the full breakdown.
 
-```jsonc
-{ "plugins": [{ "package": "C:/path/to/oc-kenari-usage" }] }
-```
-
-Then run `bun install`. The GUI part is loaded directly by OpenCode Desktop; there is no build step.
+To update later: `opencode plugin update oc-kenari-usage` (or `opencode plugin update` for everything).
 
 ## Configuration
 
-Everything is configured in OpenCode Desktop under **Settings → kenari**, grouped into four sections:
+Everything lives under **Settings → kenari Usage**:
 
-**Account**
+- **Account** — API key plus a link to the kenari API keys page. The key is stored with the plugin in server-side `ctx.storage`; the GUI only ever sees a `kn-…1234` preview. Raw keys are never logged or sent anywhere except kenari over HTTPS.
+- **Display** — language (English/Bahasa Indonesia), currency (System/USD/IDR via kenari's `usd_idr_rate`), quota pill style (Ring/Bar), quota fill direction, pace-rate precision.
+- **Usage views** — defaults for catalog view, chart metric, usage range, popover range and panel tab. Applied immediately when saved.
+- **Sync** — quota refresh cadence in seconds (15–300, default 45). Usage logs, daily series and the catalog sync every 15 minutes; quota also refreshes right after session activity (2s debounce, 10s floor). Requests share a scheduler that stays under kenari's 60 req/min budget and honours `Retry-After`. The **OpenCode models** button syncs the live kenari catalog into OpenCode's model picker (keeps custom `route/` and `byok/` models, catalog wins on matching ids).
+- **Attribution** — data and artwork credits (see below).
 
-- **API key** — a `kn-…` key from the [kenari dashboard](https://kenari.id/keys), stored with the plugin in `ctx.storage`. Only a preview (`kn-…1234`) is ever sent to the GUI.
-- **Get an API key** — opens the kenari API keys page.
-
-**Display**
-
-- **Language** — English or Bahasa Indonesia.
-- **Currency** — System (follows the app language), USD or IDR. kenari's `usd_idr_rate` converts prices.
-- **Quota display** — Ring or Bar for the weekly and monthly quota pills.
-- **Quota fill** — Remaining (`100% → 0%`, drains as quota is used) or Used (`0% → 100%`).
-- **Pace rate precision** — 1 or 2 decimals for the current/safe daily rates.
-
-**Usage views** (applied immediately)
-
-- **Catalog view** — Table or Rows (default Rows).
-- **Chart metric** — Requests or Cost.
-- **Usage range** — Today, 7 days (default) or 30 days.
-- **Popover range** — Today, 24 hours (default), 7 days or 30 days.
-- **Panel tab** — Usage (default) or Models.
-
-**Sync**
-
-- **Refresh interval** — quota refresh cadence in seconds (15–300, default 45). Usage logs, daily series and the catalog sync every 15 minutes; quota also refreshes right after session activity (2s debounce, 10s floor). Requests share a scheduler that stays under kenari's 60 req/min budget and honours `Retry-After`.
-- **OpenCode models** — sync the live kenari catalog into OpenCode's model picker (keeps custom `route/` and `byok/` models, catalog wins on matching ids).
-
-## UI behavior
+## UI tour
 
 - **Composer** — Usage button (opens the popover), mascot with state tooltips, weekly/monthly quota indicators (Ring or Bar, tinted by threshold), notifications bell with unread dot, and settings button. When a kenari model is selected, a toolbar shows modalities, promo badge, and input/output pricing.
 - **Popover** — plan and balance, range picker, requests/tokens/cache-hit/price/saved stats (price marked estimated when catalog-priced deltas are applied between syncs), weekly and monthly quota bars with pace card and weekly reset status, quota sync freshness.
 - **Right panel** — Usage tab: chart (range/metric toggles, cached freshness, prorated estimated note), stat cards, load-error row, provider usage bar, and per-model rows. Models tab: searchable catalog, table or rows view, sortable columns, provider icons and brand colors, promo badges, and click-to-switch model selection.
-- **Settings → kenari** — grouped account/display/usage-views/sync sections with search entries.
 - **Notifications** — system notices for data-load or model-sync failures with history (cleared after 7 days).
 
-- **Attribution** — Quota, usage and pricing data come from the kenari API. Model names, providers and prices come from the kenari catalog. The kenari mark and Nari artwork are used with permission from the kenari team. Provider logos are trademarks of their respective owners, shown only to identify each model.
-
-## Data
+## Data & privacy
 
 - kenari usage is the anchor; local OpenCode sessions add live token counts and catalog-priced cost estimates between the 15-minute syncs. Non-kenari providers are excluded from kenari totals.
 - Usage series, catalog, notifications and settings persist in plugin-scoped `ctx.storage`; only the API key preview leaves the server.
 - No writes to `opencode.json` or `opencode.db`: provider models are applied through OpenCode's in-memory provider transform.
 
-## Layout
+## Attribution
+
+Quota, usage and pricing data come from the kenari API. Model names, providers and prices come from the kenari catalog. The kenari mark and Nari artwork are used with permission from the kenari team. Provider logos are trademarks of their respective owners, shown only to identify each model.
+
+## Development
+
+Prerequisites: [Bun](https://bun.sh) 1.5+, git. Clone the repo and install:
+
+```sh
+git clone https://github.com/mbahArip/opencode-kenari-usage.git
+cd opencode-kenari-usage
+bun install
+```
+
+Point OpenCode at your checkout while developing:
+
+```jsonc
+{ "plugins": [{ "package": "C:/path/to/oc-kenari-usage" }] }
+```
+
+The GUI part is loaded directly by OpenCode Desktop; there is no build step.
+
+### Commands
+
+```sh
+bun test                                # unit tests
+bun run check                           # biome lint + format (writes fixes)
+bun run typecheck                       # server tsc + gui tsc
+bun C:\Windows\Temp\opencode\gui-smoke.mjs  # GUI smoke test (see below)
+bun scripts/backtest.ts                 # pace-projection backtest (needs KENARI_API_KEY)
+```
+
+### GUI smoke test
+
+`C:\Windows\Temp\opencode\gui-smoke.mjs` renders every view against a fixture snapshot with mocked host services. It lives outside the repo (personal tooling); keep its fixture in sync when the snapshot shape changes (`version`, `usageMeta`, new settings keys). A run is green when it prints `SMOKE OK`.
+
+### Layout
 
 - `index.ts` — plugin setup, RPC handlers, session event subscription (loaded by the OpenCode server with Bun)
 - `rpc.ts` — typed RPC contract (`snapshot`, `getSettings`, `saveSettings`, `refresh`, `updateModels`, `markNotificationsSeen`) and `dataChanged` event
@@ -114,14 +127,13 @@ Everything is configured in OpenCode Desktop under **Settings → kenari**, grou
 - `public/` — README banner and promo video source (not shipped in the package)
 - `scripts/` — dev tooling (`backtest.ts`)
 
-## Development
+### Conventions
 
-```sh
-bun install
-bun test
-bun run check
-bunx tsc --noEmit -p gui/tsconfig.json
-```
+- TypeScript rules live in `AGENTS.md` (strict: no `any`, `import type`, no inline casts, etc.) and are enforced by `bun run check` + `bun run typecheck`.
+- GUI code must never import `bun:*`/`node:*` or use host-missing globals (`Intl`); use the `I18n` service. `lib/view.ts` stays dependency-free.
+- All user-facing strings go through `gui/components/i18n.ts` in both `en` and `id`; never hardcode UI copy.
+- Brand rule from the [kenari media kit](https://kenari.id/en/docs/media-kit): always lowercase `kenari` (prose, UI, package display names). Code identifiers (`KenariPlan`, `KenariError`) keep PascalCase. Never place Nari's head on a brick/red background.
+- `package.json` and `gui/plugin.toml` versions must stay in sync; releases are git tags (`v1.1.0`) plus manual `npm publish`.
 
 ## License
 

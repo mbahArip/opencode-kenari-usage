@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { buildSnapshot, type KenariData } from "../lib/payload.js";
 import { summarize } from "../lib/usage.js";
-import { Kenari, Ockq } from "../rpc.js";
+import { Kenari, Ocku } from "../rpc.js";
 import { DEFAULT_SETTINGS } from "../types/config.js";
 
 const kenariLike: KenariData = {
@@ -129,7 +129,7 @@ describe("snapshot contract", () => {
   });
 
   test("RPC ids keep the legacy namespace", () => {
-    expect(Ockq.id).toBe("ocku");
+    expect(Ocku.id).toBe("ocku");
     expect(Kenari.id).toBe("ocku.snapshot");
   });
 });

@@ -375,7 +375,7 @@ const settingsOutput = {
   additionalProperties: false,
 } as const;
 
-export const Ockq = Rpc.define({
+export const Ocku = Rpc.define({
   id: "ocku",
   methods: {
     snapshot: {
