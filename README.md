@@ -6,7 +6,7 @@ kenari quota, usage and model catalog plugin for [OpenCode](https://opencode.ai)
 
 https://github.com/user-attachments/assets/placeholder-promo-video
 
-> Replace the link above with the uploaded promo video URL (`public/promo.mp4`, ~5 MB exceeds GitHub's in-repo video preview, so attach it to a release or issue to get a playable `user-attachments` link).
+> Replace the link above with the uploaded promo video URL. GitHub doesn't render video from repo-relative paths, so attach `public/promo.webm` to a release (or paste it into an issue comment) and use the `user-attachments` URL it generates. Keep `public/promo.webm` in the repo as the source file.
 
 ## Install
 
@@ -41,6 +41,16 @@ Or add it to config (`~/.config/opencode/opencode.jsonc` for global, or a projec
 **3. Done.** The composer pill shows your weekly/monthly quota, the popover shows usage stats, and the right panel has the full breakdown.
 
 To update later: `opencode plugin update oc-kenari-usage` (or `opencode plugin update` for everything).
+
+## Features
+
+- **Quota at a glance** — weekly and monthly quota pills in the composer with used/left % and reset countdown tooltips. Ring or bar style, your choice.
+- **Pace projection** — current vs safe daily burn rate with on-track / tight / will-exceed status, so you know before the quota runs out.
+- **Usage analytics** — requests/tokens/cache-hit/cost stats per range (today, 24h, 7d, 30d), per-day cost charts, and per-model breakdowns with provider colors.
+- **Live hybrid usage** — kenari's synced totals are the anchor; your local session activity adds catalog-priced cost estimates between the 15-minute syncs, so numbers move in seconds, not quarters of an hour.
+- **Model catalog** — searchable live catalog with pricing, context windows, promos, free/included badges, and one-click sync into OpenCode's model picker (your custom `route/` and `byok/` models are preserved).
+- **Composer toolbar** — when a kenari model is selected, see its modalities, promo status, and input/output pricing right above the composer.
+- **Bilingual** — full English and Bahasa Indonesia UI.
 
 ## Configuration
 
@@ -96,6 +106,10 @@ bun run typecheck                       # server tsc + gui tsc
 bun C:\Windows\Temp\opencode\gui-smoke.mjs  # GUI smoke test (see below)
 bun scripts/backtest.ts                 # pace-projection backtest (needs KENARI_API_KEY)
 ```
+
+### Promo assets
+
+`public/banner.png` is the README banner. `public/promo.webm` is the promo video source — GitHub can't preview repo-relative video, so the README links a `user-attachments` URL instead. When the video changes, re-attach it to a release (or an issue comment) and update the link at the top of this README. Neither file ships in the npm package (`files` allowlist in `package.json`).
 
 ### GUI smoke test
 
