@@ -247,7 +247,7 @@ function chartBlock(
       ui.chart({
         // Keyed per range+metric so the host mounts a fresh native chart when
         // the bar count changes shape (e.g. 24 hourly → 7 daily bars).
-        key: `ockq:panel-chart-${range}-${metric}`,
+        key: `ocku:panel-chart-${range}-${metric}`,
         mt: SIZE.xl,
         kind: "bar",
         labels: series.map((point) =>
@@ -375,7 +375,7 @@ export function renderUsage(view: View, app: AppContext): UiNode {
           controlBox([
             ui.tooltip({}, [
               ui.select({
-                key: "ockq:panel-range",
+                key: "ocku:panel-range",
                 value: range,
                 options: PANEL_RANGES.map((value) => ({ value, label: t(RANGE_KEYS[value]) })),
                 label: t("panel.range"),
@@ -412,7 +412,7 @@ export function renderUsage(view: View, app: AppContext): UiNode {
             },
             PANEL_METRICS.map((value) =>
               ui.button({
-                key: `ockq:panel-metric-${value}`,
+                key: `ocku:panel-metric-${value}`,
                 text: t(METRIC_KEYS[value]),
                 variant: metric === value ? "neutral" : "ghost",
                 size: "small",
@@ -532,7 +532,7 @@ export function renderUsage(view: View, app: AppContext): UiNode {
     if (rest > 0) {
       detailChild.push(
         ui.button({
-          key: "ockq:panel-show-more",
+          key: "ocku:panel-show-more",
           text: t("panel.showMore", { count: rest }),
           variant: "neutral",
           onPress: () => {
@@ -544,7 +544,7 @@ export function renderUsage(view: View, app: AppContext): UiNode {
     } else if (expanded && parts.length > MAX_COLLAPSED_MODELS) {
       detailChild.push(
         ui.button({
-          key: "ockq:panel-show-less",
+          key: "ocku:panel-show-less",
           text: t("panel.showLess"),
           variant: "neutral",
           onPress: () => {

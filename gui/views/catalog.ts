@@ -222,7 +222,7 @@ export function renderCatalog(view: View, app: AppContext): UiNode {
       [
         sectionTitle(t("catalog.title")),
         ui.button({
-          key: "ockq:panel-sync",
+          key: "ocku:panel-sync",
           text: app.isUpdatingModels() ? t("catalog.syncBusy") : t("catalog.sync"),
           icon: "arrow-up-right",
           variant: "neutral",
@@ -252,7 +252,7 @@ export function renderCatalog(view: View, app: AppContext): UiNode {
           },
           [
             ui.button({
-              key: `ockq:panel-catalog-view-table`,
+              key: `ocku:panel-catalog-view-table`,
               text: t("catalog.view.table"),
               variant: catalogView === "table" ? "neutral" : "ghost",
               size: "small",
@@ -262,7 +262,7 @@ export function renderCatalog(view: View, app: AppContext): UiNode {
               },
             }),
             ui.button({
-              key: `ockq:panel-catalog-view-rows`,
+              key: `ocku:panel-catalog-view-rows`,
               text: t("catalog.view.rows"),
               variant: catalogView === "rows" ? "neutral" : "ghost",
               size: "small",
@@ -287,7 +287,7 @@ export function renderCatalog(view: View, app: AppContext): UiNode {
       },
       [
         ui.field({
-          key: "ockq:panel-search",
+          key: "ocku:panel-search",
           editor: app.searchEditor,
           placeholder: t("catalog.searchPlaceholder"),
           icon: "magnifying-glass",
@@ -514,7 +514,7 @@ export function renderCatalog(view: View, app: AppContext): UiNode {
           },
           [
             ui.table({
-              key: "ockq:panel-table",
+              key: "ocku:panel-table",
               columns,
               rows,
               rowKey: "id",

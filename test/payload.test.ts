@@ -113,6 +113,13 @@ describe("buildSnapshot", () => {
     expect(snapshot.seriesFetchedAt).toBe(NOW - 60_000);
   });
 
+  test("forwards the plugin version when present", () => {
+    const snapshot = buildSnapshot(DEFAULT_SETTINGS, baseData({ version: "1.1.0" }), NOW);
+    expect(snapshot.version).toBe("1.1.0");
+    const unknown = buildSnapshot(DEFAULT_SETTINGS, baseData(), NOW);
+    expect(unknown.version).toBeUndefined();
+  });
+
   test("forwards quota fetch time and usage sync metadata", () => {
     const snapshot = buildSnapshot(
       DEFAULT_SETTINGS,

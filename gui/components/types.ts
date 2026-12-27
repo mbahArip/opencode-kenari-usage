@@ -214,6 +214,7 @@ export interface CatalogFreeTier {
 
 export interface SnapshotPayload {
   readonly ready: boolean;
+  readonly version?: string;
   readonly fetchedAt: number;
   readonly quotaFetchedAt: number;
   readonly seriesFetchedAt: number;

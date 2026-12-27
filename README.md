@@ -13,7 +13,7 @@ opencode plugin add oc-kenari-usage
 Or pin a version, or follow `main` from GitHub:
 
 ```sh
-opencode plugin add oc-kenari-usage@1.0.0
+opencode plugin add oc-kenari-usage@1.1.0
 opencode plugin add github:mbahArip/opencode-kenari-usage#main
 ```
 

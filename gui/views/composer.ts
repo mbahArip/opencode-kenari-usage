@@ -155,7 +155,7 @@ function mascotAnimation(state: MascotState, app: AppContext) {
 
   return ui.tooltip({}, [
     ui.image({
-      key: `ockq:animation-${state}`,
+      key: `ocku:animation-${state}`,
       src: `animations/kenari-${state}.gif`,
       h: SIZE["3xl"],
       pin: {
@@ -191,7 +191,7 @@ export function renderComposer(
       ui.tooltip({}, [
         ui.box(
           {
-            key: "ockq:composer-popover",
+            key: "ocku:composer-popover",
             px: SIZE.default,
             py: SIZE.sm,
             radius: SIZE.default,
@@ -203,8 +203,8 @@ export function renderComposer(
             role: "button",
             onPress: () => {
               app.popover.Open({
-                id: "ockq:popover-usage",
-                anchorKey: "ockq:composer-popover",
+                id: "ocku:popover-usage",
+                anchorKey: "ocku:composer-popover",
                 gap: SIZE.default,
                 side: "top",
               });
@@ -225,7 +225,7 @@ export function renderComposer(
       usageIndicator(app, "month"),
       ui.box(
         {
-          key: "ockq:composer-extra",
+          key: "ocku:composer-extra",
           radius: SIZE.default,
           gap: SIZE["2xs"],
           fill: "surface-1",
@@ -236,15 +236,15 @@ export function renderComposer(
           ui.tooltip({}, [
             ui.box({}, [
               ui.iconButton({
-                key: "ockq:composer-notification",
-                icon: "ockq:bell",
+                key: "ocku:composer-notification",
+                icon: "ocku:bell",
                 menuTrigger: true,
                 variant: unreadNotificationCount === 0 ? "ghost" : "primary",
                 onPress: () => {
                   app.markNotificationsSeen();
                   app.popover.Open({
-                    id: "ockq:popover-notifications",
-                    anchorKey: "ockq:composer-notification",
+                    id: "ocku:popover-notifications",
+                    anchorKey: "ocku:composer-notification",
                     gap: SIZE.default,
                     side: "top",
                   });
@@ -267,10 +267,10 @@ export function renderComposer(
           ]),
           ui.tooltip({}, [
             ui.iconButton({
-              key: "ockq:composer-settings",
+              key: "ocku:composer-settings",
               icon: "settings-gear",
               onPress: () => {
-                app.layout.OpenSettings("ockq:settings");
+                app.layout.OpenSettings("ocku:settings");
               },
             }),
             ui.text(app.t("error.openSettings")),

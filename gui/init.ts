@@ -12,26 +12,26 @@ export default plugin.defineWindow((ctx) => {
   const app = state.context;
 
   ctx.AddPopover({
-    id: "ockq:popover-usage",
+    id: "ocku:popover-usage",
     render: (view) => view.Memo("popover", app.tickVersion(), () => renderPopover(view, app)),
   });
   ctx.AddPopover({
-    id: "ockq:popover-notifications",
+    id: "ocku:popover-notifications",
     render: (view) =>
-      view.Memo("ockq:popover-notifications", app.tickVersion(), () =>
+      view.Memo("ocku:popover-notifications", app.tickVersion(), () =>
         renderNotification(view, app),
       ),
   });
 
   ctx.AddSlot({
-    id: "ockq:slot-quota",
+    id: "ocku:slot-quota",
     at: "composer.before",
     order: 999,
     render: (view, props) =>
       view.Memo("composer-slot", app.tickVersion(), () => renderComposer(view, app, props)),
   });
   ctx.AddSlot({
-    id: "ockq:model-pricing",
+    id: "ocku:model-pricing",
     at: "composer.before",
     order: 998,
     render: (view) =>
@@ -53,7 +53,7 @@ export default plugin.defineWindow((ctx) => {
   });
 
   ctx.AddSettingsPage({
-    id: "ockq:settings",
+    id: "ocku:settings",
     title: app.t("settings.title"),
     description: app.t("settings.description"),
     icon: KENARI_ICON,
@@ -72,6 +72,11 @@ export default plugin.defineWindow((ctx) => {
       { id: "default-panel-tab", title: app.t("settings.defaultPanelTab.title") },
       { id: "refresh", title: app.t("settings.refresh.title") },
       { id: "models", title: app.t("settings.sync.title") },
+      { id: "about-version", title: app.t("settings.about.version.title") },
+      { id: "about-created-by", title: app.t("settings.about.createdBy.title") },
+      { id: "about-repository", title: app.t("settings.about.repository.title") },
+      { id: "about-issues", title: app.t("settings.about.issues.title") },
+      { id: "about-license", title: app.t("settings.about.license.title") },
     ],
     render: (view) => view.Memo("settings", app.settingsVersion(), () => renderSettings(view, app)),
   });

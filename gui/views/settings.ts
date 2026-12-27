@@ -15,7 +15,7 @@ import type {
   UsageRange,
 } from "../components/types";
 
-export const SETTINGS_PAGE_ID = "ockq";
+export const SETTINGS_PAGE_ID = "ocku";
 
 const REFRESH_OPTIONS = [15, 30, 45, 60, 90, 120, 300] as const;
 const LANGUAGES: ReadonlyArray<Language> = ["en", "id"];
@@ -66,7 +66,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
           ui.icon("circle-exclamation", { color: "status-danger", size: TEXTSIZE["4xl"] }),
           ui.text(error, { size: TEXTSIZE.default, color: "status-danger" }),
           ui.button({
-            key: "ockq:settings-retry",
+            key: "ocku:settings-retry",
             text: t("error.retry"),
             size: "small",
             mt: SIZE.default,
@@ -115,7 +115,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
 
   const apiKeyControl = ui.col({ gap: SIZE.default, align: "end", w: "full" }, [
     ui.field({
-      key: "ockq:settings-api-key",
+      key: "ocku:settings-api-key",
       editor: app.apiKeyEditor,
       placeholder: t("settings.apiKey.placeholder"),
       secure: true,
@@ -137,7 +137,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
       ...(settings.hasApiKey
         ? [
             ui.button({
-              key: "ockq:settings-api-key-clear",
+              key: "ocku:settings-api-key-clear",
               text: t("settings.apiKey.clear"),
               variant: "danger",
               size: "small",
@@ -146,7 +146,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
           ]
         : []),
       ui.button({
-        key: "ockq:settings-api-key-save",
+        key: "ocku:settings-api-key-save",
         text: settings.hasApiKey ? t("settings.apiKey.update") : t("settings.apiKey.save"),
         variant: "primary",
         size: "small",
@@ -157,7 +157,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
   ]);
 
   const languageSelect = ui.select({
-    key: "ockq:settings-language",
+    key: "ocku:settings-language",
     value: settings.language,
     options: [
       { value: "en", label: "English" },
@@ -172,7 +172,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
   });
 
   const currencySelect = ui.select({
-    key: "ockq:settings-currency",
+    key: "ocku:settings-currency",
     value: settings.currency,
     options: [
       { value: "system", label: t("settings.currency.system") },
@@ -193,7 +193,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
       : t("settings.currency.desc");
 
   const indicatorSelect = ui.select({
-    key: "ockq:settings-indicator",
+    key: "ocku:settings-indicator",
     value: settings.indicator,
     options: [
       { value: "ring", label: t("settings.indicator.ring") },
@@ -208,7 +208,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
   });
 
   const indicatorDirectionSelect = ui.select({
-    key: "ockq:settings-indicator-direction",
+    key: "ocku:settings-indicator-direction",
     value: settings.indicatorDirection,
     options: [
       { value: "remaining", label: t("settings.indicatorDirection.remaining") },
@@ -223,7 +223,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
   });
 
   const pacePrecisionSelect = ui.select({
-    key: "ockq:settings-pace-precision",
+    key: "ocku:settings-pace-precision",
     value: String(settings.pacePrecision),
     options: [
       { value: "1", label: t("settings.pacePrecision.one") },
@@ -239,7 +239,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
   });
 
   const refreshSelect = ui.select({
-    key: "ockq:settings-refresh",
+    key: "ocku:settings-refresh",
     value: String(settings.refreshSeconds),
     options: refreshOptions(settings.refreshSeconds).map((seconds) => ({
       value: String(seconds),
@@ -254,7 +254,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
   });
 
   const catalogViewSelect = ui.select({
-    key: "ockq:settings-default-catalog-view",
+    key: "ocku:settings-default-catalog-view",
     value: settings.defaultCatalogView,
     options: CATALOG_VIEWS.map((value) => ({
       value,
@@ -269,7 +269,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
   });
 
   const panelMetricSelect = ui.select({
-    key: "ockq:settings-default-panel-metric",
+    key: "ocku:settings-default-panel-metric",
     value: settings.defaultPanelMetric,
     options: PANEL_METRICS.map((value) => ({
       value,
@@ -284,7 +284,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
   });
 
   const panelRangeSelect = ui.select({
-    key: "ockq:settings-default-panel-range",
+    key: "ocku:settings-default-panel-range",
     value: settings.defaultPanelRange,
     options: PANEL_RANGES.map((value) => ({ value, label: t(RANGE_LABELS[value]) })),
     label: t("settings.defaultPanelRange.title"),
@@ -296,7 +296,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
   });
 
   const popoverRangeSelect = ui.select({
-    key: "ockq:settings-default-popover-range",
+    key: "ocku:settings-default-popover-range",
     value: settings.defaultPopoverRange,
     options: POPOVER_RANGES.map((value) => ({ value, label: t(RANGE_LABELS[value]) })),
     label: t("settings.defaultPopoverRange.title"),
@@ -308,7 +308,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
   });
 
   const panelTabSelect = ui.select({
-    key: "ockq:settings-default-panel-tab",
+    key: "ocku:settings-default-panel-tab",
     value: settings.defaultPanelTab,
     options: PANEL_TABS.map((value) => ({
       value,
@@ -323,7 +323,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
   });
 
   const syncButton = ui.button({
-    key: "ockq:settings-sync",
+    key: "ocku:settings-sync",
     text: app.isUpdatingModels() ? t("catalog.syncBusy") : t("settings.sync.title"),
     icon: "refresh",
     variant: "neutral",
@@ -335,7 +335,7 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
   });
 
   const dashboardButton = ui.button({
-    key: "ockq:settings-api-key-dashboard",
+    key: "ocku:settings-api-key-dashboard",
     text: t("settings.apiKey.linkButton"),
     icon: "arrow-up-right",
     variant: "neutral",
@@ -465,6 +465,78 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
     ),
   ];
 
+  const aboutUrl = (path: string) => `https://github.com/mbahArip/opencode-kenari-usage${path}`;
+
+  const versionRow = ui.settingsRow(
+    {
+      id: "about-version",
+      title: t("settings.about.version.title"),
+      description: t("settings.about.version.desc"),
+    },
+    controlRow(
+      ui.text(t("settings.about.version.value", { version: snapshot.version ?? "—" }), {
+        size: TEXTSIZE.default,
+        color: "text-weak",
+        tabular: true,
+      }),
+    ),
+  );
+
+  const aboutLinkRow = (
+    id: string,
+    title: MessageKey,
+    desc: MessageKey,
+    label: MessageKey,
+    url: string,
+  ) =>
+    ui.settingsRow(
+      { id, title: t(title), description: t(desc) },
+      controlRow(
+        ui.button({
+          key: `ocku:settings-${id}`,
+          text: t(label),
+          icon: "arrow-up-right",
+          variant: "neutral",
+          size: "small",
+          onPress: () => {
+            app.system.OpenExternal(url);
+          },
+        }),
+      ),
+    );
+
+  const aboutRows: UiNode[] = [
+    versionRow,
+    aboutLinkRow(
+      "about-created-by",
+      "settings.about.createdBy.title",
+      "settings.about.createdBy.desc",
+      "settings.about.createdBy.button",
+      "https://github.com/mbahArip",
+    ),
+    aboutLinkRow(
+      "about-repository",
+      "settings.about.repository.title",
+      "settings.about.repository.desc",
+      "settings.about.repository.button",
+      aboutUrl(""),
+    ),
+    aboutLinkRow(
+      "about-issues",
+      "settings.about.issues.title",
+      "settings.about.issues.desc",
+      "settings.about.issues.button",
+      aboutUrl("/issues/new"),
+    ),
+    aboutLinkRow(
+      "about-license",
+      "settings.about.license.title",
+      "settings.about.license.desc",
+      "settings.about.license.button",
+      aboutUrl("/blob/main/LICENSE"),
+    ),
+  ];
+
   return ui.col({ gap: SIZE.xl, w: "full" }, [
     ui.col({ gap: SIZE.default, w: "full" }, [
       sectionTitle(t("settings.group.account")),
@@ -481,6 +553,10 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
     ui.col({ gap: SIZE.default, w: "full" }, [
       sectionTitle(t("settings.group.sync")),
       ui.settingsList({ w: "full" }, syncRows),
+    ]),
+    ui.col({ gap: SIZE.default, w: "full" }, [
+      sectionTitle(t("settings.group.about")),
+      ui.settingsList({ w: "full" }, aboutRows),
     ]),
   ]);
 }

@@ -1,7 +1,7 @@
 #:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
-id = "ockq"
+id = "ocku"
 name = "Kenari Quota"
-version = "1.0.0"
+version = "1.1.0"
 contract = "1.22"
 entry = "init.ts"
 description = "Kenari quota, usage and model catalog for OpenCode."

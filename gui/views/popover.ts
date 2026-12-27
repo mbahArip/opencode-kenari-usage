@@ -296,17 +296,17 @@ function errorColumn(app: AppContext, message: string, missingKey: boolean): UiN
   children.push(
     missingKey
       ? ui.button({
-          key: "ockq:popover-settings",
+          key: "ocku:popover-settings",
           text: app.t("error.openSettings"),
           icon: "settings-gear",
           variant: "neutral",
           size: "small",
           mt: SIZE.sm,
           w: "full",
-          onPress: () => app.layout.OpenSettings("ockq:settings"),
+          onPress: () => app.layout.OpenSettings("ocku:settings"),
         })
       : ui.button({
-          key: "ockq:popover-retry",
+          key: "ocku:popover-retry",
           text: app.t("error.retry"),
           icon: "outline-rotate-clockwise",
           variant: "neutral",
@@ -422,11 +422,11 @@ export function renderPopover(view: View, app: AppContext): UiNode {
             weight: "semibold",
           }),
           ui.button({
-            key: "ockq:popover-detailed",
+            key: "ocku:popover-detailed",
             text: app.t("usage.detailed"),
             size: "small",
             onPress: () => {
-              app.layout.OpenPanel("ockq:panel");
+              app.layout.OpenPanel("ocku:panel");
             },
           }),
         ],
@@ -498,7 +498,7 @@ export function renderPopover(view: View, app: AppContext): UiNode {
               ? [
                   ui.tooltip({}, [
                     ui.button({
-                      key: "ockq:popover-weekly-reset",
+                      key: "ocku:popover-weekly-reset",
                       icon: "refresh",
                       text: app.t("quota.weeklyReset"),
                       disabled: !snapshot.plan.weeklyReset.available,
@@ -563,7 +563,7 @@ export function renderPopover(view: View, app: AppContext): UiNode {
           ui.tooltip({}, [
             controlBox([
               ui.select({
-                key: "ockq:popover-range",
+                key: "ocku:popover-range",
                 value: range,
                 options: RANGES.map((value) => ({ value, label: t(RANGE_KEYS[value]) })),
                 label: t("popover.range"),

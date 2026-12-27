@@ -291,7 +291,7 @@ const usageSliceDoc = {
 } as const;
 
 export const Kenari = Rpc.define({
-  id: "ockq.snapshot",
+  id: "ocku.snapshot",
   methods: {
     snapshot: {
       input: { type: "object", properties: {}, additionalProperties: false },
@@ -329,7 +329,7 @@ export const Kenari = Rpc.define({
   events: {},
 });
 
-// ── New plugin RPC (id "ockq") ─────────────────────────────────────────────
+// ── New plugin RPC (id "ocku") ─────────────────────────────────────────────
 
 const bool = { type: "boolean" } as const;
 const obj = { type: "object", additionalProperties: true } as const;
@@ -376,7 +376,7 @@ const settingsOutput = {
 } as const;
 
 export const Ockq = Rpc.define({
-  id: "ockq",
+  id: "ocku",
   methods: {
     snapshot: {
       input: emptyInput,
@@ -384,6 +384,7 @@ export const Ockq = Rpc.define({
         type: "object",
         properties: {
           ready: bool,
+          version: str,
           fetchedAt: num,
           quotaFetchedAt: num,
           seriesFetchedAt: num,

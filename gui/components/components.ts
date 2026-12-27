@@ -9,7 +9,7 @@ import type {
   SnapshotPayload,
 } from "./types";
 
-export const KENARI_ICON = "ockq:kenari";
+export const KENARI_ICON = "ocku:kenari";
 export const SIZE = {
   "2xs": 2,
   xs: 4,
@@ -263,24 +263,24 @@ export function contrastTextColor(hex: string): HexColor {
 }
 
 const PROVIDER_ICONS: Record<string, IconName> = {
-  amazon: "ockq:provider/amazon",
-  anthropic: "ockq:provider/anthropic",
-  deepseek: "ockq:provider/deepseek",
-  google: "ockq:provider/google",
-  kenari: "ockq:provider/kenari",
-  liquid: "ockq:provider/liquid",
-  meta: "ockq:provider/meta",
-  minimax: "ockq:provider/minimax",
-  mistralai: "ockq:provider/mistralai",
-  moonshotai: "ockq:provider/moonshotai",
-  nvidia: "ockq:provider/nvidia",
-  openai: "ockq:provider/openai",
-  qwen: "ockq:provider/qwen",
-  tencent: "ockq:provider/tencent",
-  upstage: "ockq:provider/upstage",
-  "x-ai": "ockq:provider/x-ai",
-  xiaomi: "ockq:provider/xiaomi",
-  "z-ai": "ockq:provider/z-ai",
+  amazon: "ocku:provider/amazon",
+  anthropic: "ocku:provider/anthropic",
+  deepseek: "ocku:provider/deepseek",
+  google: "ocku:provider/google",
+  kenari: "ocku:provider/kenari",
+  liquid: "ocku:provider/liquid",
+  meta: "ocku:provider/meta",
+  minimax: "ocku:provider/minimax",
+  mistralai: "ocku:provider/mistralai",
+  moonshotai: "ocku:provider/moonshotai",
+  nvidia: "ocku:provider/nvidia",
+  openai: "ocku:provider/openai",
+  qwen: "ocku:provider/qwen",
+  tencent: "ocku:provider/tencent",
+  upstage: "ocku:provider/upstage",
+  "x-ai": "ocku:provider/x-ai",
+  xiaomi: "ocku:provider/xiaomi",
+  "z-ai": "ocku:provider/z-ai",
 } as const;
 
 /** Provider icon name; falls back to the builtin archive glyph. */

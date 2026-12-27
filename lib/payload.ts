@@ -46,6 +46,7 @@ export interface KenariData {
   readonly quotaFetchedAt: number;
   readonly usageSyncedAt: number;
   readonly seriesFetchedAt: number;
+  readonly version?: string;
   readonly ready: boolean;
 }
 
@@ -68,6 +69,7 @@ export interface PlanPayload {
 
 export interface SnapshotPayload {
   readonly ready: boolean;
+  readonly version?: string;
   readonly fetchedAt: number;
   readonly quotaFetchedAt: number;
   readonly seriesFetchedAt: number;
@@ -160,6 +162,7 @@ export function buildSnapshot(
   });
   return {
     ready: data.ready,
+    ...(data.version ? { version: data.version } : {}),
     fetchedAt: data.fetchedAt,
     quotaFetchedAt: data.quotaFetchedAt,
     seriesFetchedAt: data.seriesFetchedAt,

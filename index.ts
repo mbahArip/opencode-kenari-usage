@@ -38,14 +38,28 @@ function strip(value: unknown): Record<string, unknown> {
   return JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
 }
 
+async function readPluginVersion(): Promise<string> {
+  try {
+    const text = await Bun.file(new URL("./package.json", import.meta.url)).text();
+    const parsed: unknown = JSON.parse(text);
+    if (typeof parsed === "object" && parsed !== null && "version" in parsed) {
+      return typeof parsed.version === "string" ? parsed.version : "";
+    }
+  } catch (err) {
+    console.warn("[ocku] could not read package version", err);
+  }
+  return "";
+}
+
 export default Plugin.define({
-  id: "ockq",
+  id: "ocku",
   async setup(ctx) {
     let settings: Settings = await loadSettings(ctx.storage);
     let notices: NoticeState = await loadNotices(ctx.storage);
     const catalogCache = await loadCatalogCache(ctx.storage);
     const seriesCache = await loadSeriesCache(ctx.storage);
     let poller: Poller | undefined;
+    const version = await readPluginVersion();
     let modelSyncTransform: { dispose(): Promise<void> } | undefined;
 
     async function persistNotices(next: NoticeState): Promise<void> {
@@ -57,7 +71,7 @@ export default Plugin.define({
     const registration = await ctx.rpc.register(Ockq, {
       snapshot: async () => {
         const data = poller ? poller.getData() : EMPTY_DATA;
-        return strip(buildSnapshot(settings, { ...data, notices }));
+        return strip(buildSnapshot(settings, { ...data, notices, version }));
       },
       getSettings: async () => publicSettings(settings),
       saveSettings: async (input) => {
@@ -114,27 +128,27 @@ export default Plugin.define({
       // refreshSnapshot catches its own errors; emit failures only log.
       onChanged: () => {
         void registration.events.emit("dataChanged", { at: Date.now() }).catch((err) => {
-          console.warn("[ockq] dataChanged emit failed", err);
+          console.warn("[ocku] dataChanged emit failed", err);
         });
       },
       onErrors: (errors) => {
         const next = reconcileNotices(notices, errors, Date.now());
         if (next === notices) return;
         void persistNotices(next).catch((err) => {
-          console.warn("[ockq] notice persist failed", err);
+          console.warn("[ocku] notice persist failed", err);
         });
       },
       initialCatalog: catalogCache?.data,
       onCatalog: (catalog, at) => {
         void saveCatalogCache(ctx.storage, { fetchedAt: at, data: catalog }).catch((err) => {
-          console.warn("[ockq] catalog cache persist failed", err);
+          console.warn("[ocku] catalog cache persist failed", err);
         });
       },
       initialSeries: seriesCache?.data,
       initialSeriesFetchedAt: seriesCache?.fetchedAt,
       onSeries: (series, at) => {
         void saveSeriesCache(ctx.storage, { fetchedAt: at, data: series }).catch((err) => {
-          console.warn("[ockq] series cache persist failed", err);
+          console.warn("[ocku] series cache persist failed", err);
         });
       },
       listSessions: () => listAllSessions(ctx.session),
@@ -164,7 +178,7 @@ export default Plugin.define({
         }
       } catch (err) {
         if (!controller.signal.aborted) {
-          console.warn("[ockq] session event subscription ended", err);
+          console.warn("[ocku] session event subscription ended", err);
         }
       }
     })();

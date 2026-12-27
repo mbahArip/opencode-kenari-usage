@@ -116,7 +116,7 @@ export function parseSettings(raw: unknown): Settings {
       defaultPanelTab: asPanelTab(parsed.defaultPanelTab, DEFAULT_SETTINGS.defaultPanelTab),
     });
   } catch (err) {
-    console.warn("[ockq] stored settings unreadable, using defaults", err);
+    console.warn("[ocku] stored settings unreadable, using defaults", err);
     return { ...DEFAULT_SETTINGS };
   }
 }

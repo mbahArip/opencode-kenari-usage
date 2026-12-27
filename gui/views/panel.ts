@@ -28,7 +28,7 @@ export function renderPanel(view: View, app: AppContext): UiNode {
           : [
               ui.tooltip({}, [
                 ui.iconButton({
-                  key: "ockq:panel-refresh",
+                  key: "ocku:panel-refresh",
                   icon: "refresh",
                   label: t("action.refresh"),
                   onPress: () => app.refresh(),
@@ -54,7 +54,7 @@ export function renderPanel(view: View, app: AppContext): UiNode {
       },
       [
         ui.button({
-          key: "ockq:panel-usage",
+          key: "ocku:panel-usage",
           text: t("panel.tab.usage"),
           icon: "prompt",
           variant: tab === "usage" ? "neutral" : "ghost",
@@ -65,7 +65,7 @@ export function renderPanel(view: View, app: AppContext): UiNode {
           },
         }),
         ui.button({
-          key: "ockq:panel-models",
+          key: "ocku:panel-models",
           text: t("panel.tab.models"),
           icon: "providers",
           variant: tab === "models" ? "neutral" : "ghost",

@@ -129,7 +129,7 @@ describe("snapshot contract", () => {
   });
 
   test("RPC ids keep the legacy namespace", () => {
-    expect(Ockq.id).toBe("ockq");
-    expect(Kenari.id).toBe("ockq.snapshot");
+    expect(Ockq.id).toBe("ocku");
+    expect(Kenari.id).toBe("ocku.snapshot");
   });
 });

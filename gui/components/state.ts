@@ -293,7 +293,7 @@ export function createState(ctx: WindowContext): AppState {
     }
     refreshing = true;
     try {
-      const res = await Server.RpcAsync<unknown>("ockq", "snapshot", {});
+      const res = await Server.RpcAsync<unknown>("ocku", "snapshot", {});
       if (disposed) return;
       const payload = res.ok ? readSnapshotPayload(res.json) : undefined;
       if (payload !== undefined) {
@@ -330,7 +330,7 @@ export function createState(ctx: WindowContext): AppState {
     uiSignal.Fire();
     void (async () => {
       try {
-        const res = await Server.RpcAsync<unknown>("ockq", "refresh", {});
+        const res = await Server.RpcAsync<unknown>("ocku", "refresh", {});
         if (!res.ok) {
           Toast.Error(t("error.title"), res.error ?? t("error.http", { status: res.status }));
         }
@@ -351,7 +351,7 @@ export function createState(ctx: WindowContext): AppState {
     successKey?: MessageKey,
   ): Promise<PublicSettings | undefined> {
     try {
-      const res = await Server.RpcAsync<unknown>("ockq", "saveSettings", patch);
+      const res = await Server.RpcAsync<unknown>("ocku", "saveSettings", patch);
       const saved = res.ok ? readSettingsPayload(res.json) : undefined;
       if (saved === undefined) {
         Toast.Error(t("settings.failed"), res.error ?? t("error.http", { status: res.status }));
@@ -387,7 +387,7 @@ export function createState(ctx: WindowContext): AppState {
     updatingModels = true;
     uiSignal.Fire();
     try {
-      const res = await Server.RpcAsync<unknown>("ockq", "updateModels", {});
+      const res = await Server.RpcAsync<unknown>("ocku", "updateModels", {});
       const count = res.ok ? readModelCount(res.json) : undefined;
       if (count !== undefined) {
         Toast.Success(t("catalog.updated"), t("catalog.updatedDesc", { count }));
@@ -405,9 +405,9 @@ export function createState(ctx: WindowContext): AppState {
   function markNotificationsSeen(): void {
     void (async () => {
       try {
-        await Server.RpcAsync("ockq", "markNotificationsSeen", {});
+        await Server.RpcAsync("ocku", "markNotificationsSeen", {});
       } catch (err) {
-        console.warn("[ockq] markNotificationsSeen failed", err);
+        console.warn("[ocku] markNotificationsSeen failed", err);
       }
       await refreshSnapshot();
     })();
@@ -418,8 +418,8 @@ export function createState(ctx: WindowContext): AppState {
   Server.Connected.Connect((connected) => {
     if (connected) void refreshSnapshot();
   });
-  Server.OnEvent("rpc.ockq.", { allServers: true }).Connect((event) => {
-    if (event.type === "rpc.ockq.dataChanged") void refreshSnapshot();
+  Server.OnEvent("rpc.ocku.", { allServers: true }).Connect((event) => {
+    if (event.type === "rpc.ocku.dataChanged") void refreshSnapshot();
   });
 
   // Countdown ticker: the host's cooperative clock, not wall-clock timers.

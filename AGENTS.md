@@ -1,6 +1,6 @@
 # Project Instructions & Agent Steering
 
-ockq — Kenari quota tracker for OpenCode Desktop. Server part (`index.ts`, `lib/`, `types/`) runs inside the OpenCode server (Bun runtime, so `Bun.*` APIs are safe there). GUI part (`gui/`, loaded by OpenCode Desktop via `plugin.toml`) runs in the Psychoscript window: it must never import `bun:*` or `node:*` modules, and must avoid globals the host does not provide (e.g. `Intl`; use the `I18n` service instead). `lib/view.ts` is shared logic and must stay dependency-free (no `Bun`, no `node:`, no `effect`).
+ocku — Kenari quota tracker for OpenCode Desktop. Server part (`index.ts`, `lib/`, `types/`) runs inside the OpenCode server (Bun runtime, so `Bun.*` APIs are safe there). GUI part (`gui/`, loaded by OpenCode Desktop via `plugin.toml`) runs in the Psychoscript window: it must never import `bun:*` or `node:*` modules, and must avoid globals the host does not provide (e.g. `Intl`; use the `I18n` service instead). `lib/view.ts` is shared logic and must stay dependency-free (no `Bun`, no `node:`, no `effect`).
 
 ## Agent Steering Directives
 
