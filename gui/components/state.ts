@@ -7,6 +7,7 @@ import type {
   IndicatorDirection,
   IndicatorStyle,
   Language,
+  MascotState,
   PacePrecision,
   PanelMetric,
   PanelRange,
@@ -16,7 +17,7 @@ import type {
   UsageRange,
 } from "./types";
 
-export type { CatalogView, PanelMetric, PanelRange, PanelTab } from "./types";
+export type { CatalogView, MascotState, PanelMetric, PanelRange, PanelTab } from "./types";
 
 export type CatalogColumn = "rank" | "model" | "input" | "output" | "context" | "promo";
 export type CatalogSortDir = "asc" | "desc";
@@ -24,7 +25,6 @@ export interface CatalogSort {
   readonly column: CatalogColumn;
   readonly direction: CatalogSortDir;
 }
-export type MascotState = "idle" | "thinking" | "working" | "error" | "done" | "analyzing";
 
 export interface UiState {
   popoverRange: UsageRange;

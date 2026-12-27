@@ -1,4 +1,4 @@
-import type { MascotState } from "./state";
+import type { MascotState } from "./types";
 
 /** Tooltip variants available per mascot state (`mascot.{state}.0..2`). */
 export const MASCOT_VARIANTS = 3;

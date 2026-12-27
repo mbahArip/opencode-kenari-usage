@@ -7,16 +7,22 @@ Kenari quota, usage and model catalog plugin for [OpenCode](https://opencode.ai)
 Requires OpenCode 2.x with plugin support; the composer pill, popovers and right panel need OpenCode Desktop.
 
 ```sh
-# Follow main (auto-updates)
+opencode plugin add oc-kenari-usage
+```
+
+Or pin a version, or follow `main` from GitHub:
+
+```sh
+opencode plugin add oc-kenari-usage@1.0.0
 opencode plugin add github:mbahArip/opencode-kenari-usage#main
 ```
 
-Or pin a release in config:
+Or in config:
 
 ```jsonc
 // ~/.config/opencode/opencode.jsonc
 {
-  "plugins": ["github:mbahArip/opencode-kenari-usage#v1.0.0"]
+  "plugins": ["oc-kenari-usage"]
 }
 ```
 

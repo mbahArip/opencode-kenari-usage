@@ -12,6 +12,7 @@ export type PanelRange = "today" | "7d" | "30d";
 export type PanelMetric = "requests" | "cost";
 export type PanelTab = "usage" | "models";
 export type CatalogView = "table" | "rows";
+export type MascotState = "idle" | "thinking" | "working" | "error" | "done" | "analyzing";
 export type QuotaTone = "success" | "warning" | "danger";
 export type WeeklyResetReason = "used" | "week_unused" | "month_exhausted" | "not_eligible";
 

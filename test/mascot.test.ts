@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { type MessageKey, translate } from "../gui/components/i18n.js";
 import { MASCOT_VARIANTS, mascotStateFor } from "../gui/components/mascot.js";
-import type { MascotState } from "../gui/components/state.js";
-import type { Language } from "../gui/components/types.js";
+import type { Language, MascotState } from "../gui/components/types.js";
 
 const DONE_MS = 5_000;
 

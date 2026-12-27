@@ -3,9 +3,11 @@
   "version": "1.0.0",
   "description": "Kenari quota, usage and model catalog plugin for OpenCode.",
   "type": "module",
-  "private": true,
   "license": "MIT",
   "author": "Arief Rachmawan",
+  "publishConfig": {
+    "access": "public"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mbahArip/opencode-kenari-usage.git"
@@ -37,6 +39,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit && tsc --noEmit -p gui/tsconfig.json",
+    "prepublishOnly": "bun test && bunx biome check . && bun run typecheck",
     "test": "bun test",
     "lint": "biome lint .",
     "format": "biome format --write .",
