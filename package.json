@@ -44,9 +44,7 @@
     "lint": "biome lint .",
     "format": "biome format --write .",
     "check": "biome check --write .",
-    "backtest": "bun scripts/backtest.ts",
-    "icon:sync": "bun scripts/sync-icon.ts",
-    "hooks:install": "git config core.hooksPath .githooks"
+    "backtest": "bun scripts/backtest.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.6",

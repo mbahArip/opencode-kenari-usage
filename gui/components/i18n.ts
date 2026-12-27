@@ -165,9 +165,9 @@ const en = {
   "settings.about.hero.websiteUrl": "https://kenari.id",
   "settings.about.hero.profileUrl": "https://github.com/mbahArip",
   "settings.attribution.kenari":
-    "Quota, usage and pricing data come from the kenari API. The kenari mark and Nari artwork are used with permission from the kenari team.",
+    "Quota, usage and pricing data come from the kenari API.\nThe kenari mark and Nari artwork are used with permission from the kenari team.",
   "settings.attribution.providers":
-    "Model names, providers and prices come from the kenari catalog. Provider logos are trademarks of their respective owners, shown only to identify each model.",
+    "Model names, providers and prices come from the kenari catalog.\nProvider logos are trademarks of their respective owners, shown only to identify each model.",
   "settings.apiKey.title": "API key",
   "settings.apiKey.desc": "Stored only with this plugin.",
   "settings.apiKey.placeholder": "kn-…",
@@ -401,9 +401,9 @@ const id: Record<MessageKey, string> = {
   "settings.about.hero.websiteUrl": "https://kenari.id",
   "settings.about.hero.profileUrl": "https://github.com/mbahArip",
   "settings.attribution.kenari":
-    "Data kuota, pemakaian, dan harga berasal dari API kenari. Logo kenari dan artwork Nari digunakan dengan izin dari tim kenari.",
+    "Data kuota, pemakaian, dan harga berasal dari API kenari.\nLogo kenari dan artwork Nari digunakan dengan izin dari tim kenari.",
   "settings.attribution.providers":
-    "Nama model, provider, dan harga berasal dari katalog kenari. Logo provider adalah merek dagang dari pemiliknya masing-masing dan hanya ditampilkan untuk mengidentifikasi setiap model.",
+    "Nama model, provider, dan harga berasal dari katalog kenari.\nLogo provider adalah merek dagang dari pemiliknya masing-masing dan hanya ditampilkan untuk mengidentifikasi setiap model.",
   "settings.apiKey.title": "API key",
   "settings.apiKey.desc": "Disimpan hanya di plugin ini.",
   "settings.apiKey.placeholder": "kn-…",

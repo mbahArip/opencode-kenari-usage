@@ -60,7 +60,7 @@ export const QUOTA_TONE_COLOR: Record<QuotaTone, SemanticToken> = {
   danger: "status-danger",
 };
 
-/** Bundled kenari mark from gui/icons/kenari.svg (synced by `bun run icon:sync`). */
+/** Bundled kenari mark from gui/icons/kenari.svg (updated manually from the kenari favicon). */
 export function kenariImage(size: number): UiNode {
   return ui.image(
     { src: "icons/kenari.svg", w: size, h: size, fit: "contain", radius: 4 },

@@ -1,6 +1,12 @@
 # oc-kenari-usage
 
+![oc-kenari-usage banner](public/banner.png)
+
 kenari quota, usage and model catalog plugin for [OpenCode](https://opencode.ai) (V2 plugin API). Track weekly and monthly quota burn, inspect usage, browse the live model catalog, and sync kenari models into OpenCode.
+
+https://github.com/user-attachments/assets/placeholder-promo-video
+
+> Replace the link above with the uploaded promo video URL (`public/promo.mp4`, ~5 MB exceeds GitHub's in-repo video preview, so attach it to a release or issue to get a playable `user-attachments` link).
 
 ## Install
 
@@ -34,7 +40,7 @@ For local development, clone the repo and point at the directory instead:
 { "plugins": [{ "package": "C:/path/to/oc-kenari-usage" }] }
 ```
 
-Then run `bun install` and `bun run hooks:install` (installs the pre-push/post-merge icon sync hooks). The GUI part is loaded directly by OpenCode Desktop; there is no build step.
+Then run `bun install`. The GUI part is loaded directly by OpenCode Desktop; there is no build step.
 
 ## Configuration
 
@@ -89,7 +95,7 @@ Everything is configured in OpenCode Desktop under **Settings → kenari**, grou
 - `lib/` — server logic
   - `kenari.ts` — rate-limit-aware kenari resource fetchers + public catalog/pricing parser
   - `poller.ts` — tiered poller (quota/balance fast, 15-min usage/log/daily/catalog, 30s local), event-driven quota and local triggers, backoff
-  - `hybrid.ts` — merges Kenari usage blocks with catalog-priced local deltas
+  - `hybrid.ts` — merges kenari usage blocks with catalog-priced local deltas
   - `payload.ts` — builds the snapshot view-model
   - `config.ts` — settings persisted in `ctx.storage`
   - `catalog-cache.ts`, `series-cache.ts` — persisted caches with lenient parsing
@@ -105,13 +111,13 @@ Everything is configured in OpenCode Desktop under **Settings → kenari**, grou
   - `components/` — `state.ts` (RPC client, signals, toasts, events), `format.ts`, `i18n.ts`, `components.ts`, `types.ts`, `cost.ts`, `mascot.ts`
   - `views/` — `composer.ts`, `popover.ts`, `panel.ts`, `usage.ts`, `catalog.ts`, `notifications.ts`, `settings.ts`
   - `icons/` — kenari mark, provider icons and mascot GIFs
-- `scripts/` — dev tooling (`backtest.ts`, `sync-icon.ts`)
+- `public/` — README banner and promo video source (not shipped in the package)
+- `scripts/` — dev tooling (`backtest.ts`)
 
 ## Development
 
 ```sh
 bun install
-bun run hooks:install
 bun test
 bun run check
 bunx tsc --noEmit -p gui/tsconfig.json
