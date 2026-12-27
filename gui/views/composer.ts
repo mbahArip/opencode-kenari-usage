@@ -1,6 +1,6 @@
 import ui from "@opencode/ui";
 import {
-  KENARI_ICON,
+  KENARI_ICON_BW,
   promoText,
   QUOTA_TONE_COLOR,
   quotaFillFraction,
@@ -192,10 +192,11 @@ export function renderComposer(
         ui.box(
           {
             key: "ocku:composer-popover",
+            align: "center",
             px: SIZE.default,
             py: SIZE.sm,
             radius: SIZE.default,
-            gap: SIZE.default,
+            gap: SIZE.sm,
             fill: "surface-1",
             hover: "surface-hover",
             press: "surface-press",
@@ -210,7 +211,7 @@ export function renderComposer(
               });
             },
           },
-          [ui.icon(KENARI_ICON), ui.text(app.t("pill.usage"))],
+          [ui.icon(KENARI_ICON_BW, { size: TEXTSIZE.lg }), ui.text(app.t("pill.usage"))],
         ),
         ui.text(app.t("pill.openUsage")),
       ]),

@@ -258,16 +258,31 @@ function stateColumn(children: UiNode[]): UiNode {
 }
 
 function loadingColumn(app: AppContext): UiNode {
-  return ui.col({}, [
-    ui.row({ gap: SIZE.default, w: "full", pad: SIZE.default }, [Header(app)]),
-    ui.divider(),
-    ui.col({ gap: SIZE.default, w: "full", pad: SIZE.default }, [
-      stateColumn([
-        ui.loader(),
-        ui.text(app.t("loading"), { size: TEXTSIZE.default, color: "text-weak" }),
+  return ui.col(
+    {
+      minW: 360,
+      maxW: 400,
+      w: "full",
+      maxH: 640,
+      scrollY: true,
+      px: SIZE["2xs"],
+      fill: "surface-1",
+      radius: SIZE.lg,
+      border: "border-weak",
+      shadow: "raised",
+      clip: true,
+    },
+    [
+      ui.row({ gap: SIZE.default, w: "full", pad: SIZE.default }, [Header(app)]),
+      ui.divider(),
+      ui.col({ gap: SIZE.default, w: "full", pad: SIZE.default }, [
+        stateColumn([
+          ui.loader(),
+          ui.text(app.t("loading"), { size: TEXTSIZE.default, color: "text-weak" }),
+        ]),
       ]),
-    ]),
-  ]);
+    ],
+  );
 }
 
 function errorColumn(app: AppContext, message: string, missingKey: boolean): UiNode {
@@ -316,11 +331,26 @@ function errorColumn(app: AppContext, message: string, missingKey: boolean): UiN
           onPress: () => app.refresh(),
         }),
   );
-  return ui.col({}, [
-    ui.row({ gap: SIZE.default, w: "full", pad: SIZE.default }, [Header(app)]),
-    ui.divider(),
-    ui.col({ gap: SIZE.default, w: "full", pad: SIZE.default }, [stateColumn(children)]),
-  ]);
+  return ui.col(
+    {
+      minW: 360,
+      maxW: 400,
+      w: "full",
+      maxH: 640,
+      scrollY: true,
+      px: SIZE["2xs"],
+      fill: "surface-1",
+      radius: SIZE.lg,
+      border: "border-weak",
+      shadow: "raised",
+      clip: true,
+    },
+    [
+      ui.row({ gap: SIZE.default, w: "full", pad: SIZE.default }, [Header(app)]),
+      ui.divider(),
+      ui.col({ gap: SIZE.default, w: "full", pad: SIZE.default }, [stateColumn(children)]),
+    ],
+  );
 }
 
 export function renderPopover(view: View, app: AppContext): UiNode {

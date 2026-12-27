@@ -1,4 +1,4 @@
-// Hybrid usage: Kenari's synced totals are the anchor and local sessions add a
+// Hybrid usage: kenari's synced totals are the anchor and local sessions add a
 // catalog-priced estimate between syncs. Pure module so the delta math can be
 // tested without the poller or network.
 import type {
@@ -89,7 +89,7 @@ export function mergeUsage(input: MergeUsageInput): HybridUsage {
       const slash = key.indexOf("/");
       if (slash <= 0) continue;
       const provider = key.slice(0, slash);
-      // Only kenari sessions belong to Kenari's usage; other providers would
+      // Only kenari sessions belong to kenari's usage; other providers would
       // inflate these totals through bare-id catalog matches.
       if (provider !== "kenari") continue;
       const before = baselineSlice.byModel[key];
@@ -102,7 +102,7 @@ export function mergeUsage(input: MergeUsageInput): HybridUsage {
       }
 
       const id = key.slice(slash + 1);
-      // Route steps and BYOK models have no client-known Kenari price; their
+      // Route steps and BYOK models have no client-known kenari price; their
       // cost lands at the next sync while tokens still move live.
       const isCustomModel = id.startsWith("byok/") || id.startsWith("route/");
       const catalogModel = isCustomModel

@@ -272,7 +272,7 @@ describe("mergeUsage", () => {
     expect(merged.meta.today?.estimated).toBe(false);
   });
 
-  test("matches Kenari rows and catalog entries by bare id after an exact miss", () => {
+  test("matches kenari rows and catalog entries by bare id after an exact miss", () => {
     const prefixed: UsageBlock = {
       ...block,
       byModel: [{ ...kenariRow, model: "kenari/deepseek-v4" }],
@@ -358,7 +358,7 @@ describe("mergeUsage", () => {
     expect(merged.meta.today?.estimated).toBe(false);
   });
 
-  test("returns Kenari blocks untouched before the first sync", () => {
+  test("returns kenari blocks untouched before the first sync", () => {
     const merged = mergeUsage({
       kenari: { today: block },
       local: summary(),

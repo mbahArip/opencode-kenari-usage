@@ -24,7 +24,7 @@ describe("poller rate budget", () => {
     resetRateLimit();
   });
 
-  test("15s refresh with event triggers stays under Kenari's 60 req/min budget", async () => {
+  test("15s refresh with event triggers stays under kenari's 60 req/min budget", async () => {
     const callTimes: number[] = [];
     let rejected429 = 0;
     const fake = Object.assign(

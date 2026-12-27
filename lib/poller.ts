@@ -213,7 +213,7 @@ export function createPoller(deps: PollerDeps): Poller {
     );
     if (Object.keys(blocks).length > 0 && !signal.aborted) {
       // The baseline is a fresh local summary captured with the sync so the
-      // next delta starts from the same moment Kenari's totals did.
+      // next delta starts from the same moment kenari's totals did.
       const sessions = await deps.listSessions();
       if (!signal.aborted) {
         const at = now();

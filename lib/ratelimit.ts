@@ -1,4 +1,4 @@
-// Shared Kenari request scheduler: one queue, priority tiers and a global
+// Shared kenari request scheduler: one queue, priority tiers and a global
 // Retry-After lock so no two tiers burst past the shared rate budget.
 export type RequestPriority = "high" | "low";
 
@@ -11,7 +11,7 @@ export interface RateLimitConfig {
 
 const DEFAULT_CONFIG: RateLimitConfig = {
   // ~55 req/min spaced out, with a 50 req/min sliding window guard band under
-  // Kenari's 60 req/min budget.
+  // kenari's 60 req/min budget.
   minIntervalMs: 1_100,
   windowMs: 60_000,
   maxInWindow: 50,

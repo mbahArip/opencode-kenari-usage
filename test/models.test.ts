@@ -42,10 +42,10 @@ const catalog: CatalogData = {
 };
 
 describe("buildProvider", () => {
-  test("builds an enabled openai-compatible Kenari provider", () => {
+  test("builds an enabled openai-compatible kenari provider", () => {
     const { info } = buildProvider(catalog, "kn-test");
     expect(String(info.id)).toBe("kenari");
-    expect(info.name).toBe("Kenari");
+    expect(info.name).toBe("kenari");
     expect(info.activation).toBe("enabled");
     expect(info.package).toBe("@opencode/ai/providers/openai-compatible");
     expect(info.settings).toMatchObject({

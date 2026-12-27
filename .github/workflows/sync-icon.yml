@@ -1,4 +1,4 @@
-name: Sync Kenari icon
+name: Sync kenari icon
 
 on:
   push:
@@ -20,11 +20,11 @@ jobs:
       - name: Commit changes
         run: |
           if [ -z "$(git status --porcelain -- gui/icons/kenari.svg)" ]; then
-            echo "Kenari icon is already up to date."
+            echo "kenari icon is already up to date."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add gui/icons/kenari.svg
-          git commit -m "chore: sync Kenari icon"
+          git commit -m "chore: sync kenari icon"
           git push

@@ -37,7 +37,7 @@ export interface UsagePoint {
   readonly at?: number;
   readonly requests: number;
   readonly costRp: number;
-  /** Kenari's catalog value of the usage in the bucket (nonzero on plan billing). */
+  /** kenari's catalog value of the usage in the bucket (nonzero on plan billing). */
   readonly catalogRp?: number;
 }
 

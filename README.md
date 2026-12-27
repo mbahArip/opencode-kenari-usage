@@ -1,6 +1,6 @@
 # oc-kenari-usage
 
-Kenari quota, usage and model catalog plugin for [OpenCode](https://opencode.ai) (V2 plugin API). Track weekly and monthly quota burn, inspect usage, browse the live model catalog, and sync Kenari models into OpenCode.
+kenari quota, usage and model catalog plugin for [OpenCode](https://opencode.ai) (V2 plugin API). Track weekly and monthly quota burn, inspect usage, browse the live model catalog, and sync kenari models into OpenCode.
 
 ## Install
 
@@ -38,17 +38,17 @@ Then run `bun install` and `bun run hooks:install` (installs the pre-push/post-m
 
 ## Configuration
 
-Everything is configured in OpenCode Desktop under **Settings → Kenari**, grouped into four sections:
+Everything is configured in OpenCode Desktop under **Settings → kenari**, grouped into four sections:
 
 **Account**
 
-- **API key** — a `kn-…` key from the [Kenari dashboard](https://kenari.id/keys), stored with the plugin in `ctx.storage`. Only a preview (`kn-…1234`) is ever sent to the GUI.
-- **Get an API key** — opens the Kenari API keys page.
+- **API key** — a `kn-…` key from the [kenari dashboard](https://kenari.id/keys), stored with the plugin in `ctx.storage`. Only a preview (`kn-…1234`) is ever sent to the GUI.
+- **Get an API key** — opens the kenari API keys page.
 
 **Display**
 
 - **Language** — English or Bahasa Indonesia.
-- **Currency** — System (follows the app language), USD or IDR. Kenari's `usd_idr_rate` converts prices.
+- **Currency** — System (follows the app language), USD or IDR. kenari's `usd_idr_rate` converts prices.
 - **Quota display** — Ring or Bar for the weekly and monthly quota pills.
 - **Quota fill** — Remaining (`100% → 0%`, drains as quota is used) or Used (`0% → 100%`).
 - **Pace rate precision** — 1 or 2 decimals for the current/safe daily rates.
@@ -63,20 +63,22 @@ Everything is configured in OpenCode Desktop under **Settings → Kenari**, grou
 
 **Sync**
 
-- **Refresh interval** — quota refresh cadence in seconds (15–300, default 45). Usage logs, daily series and the catalog sync every 15 minutes; quota also refreshes right after session activity (2s debounce, 10s floor). Requests share a scheduler that stays under Kenari's 60 req/min budget and honours `Retry-After`.
-- **OpenCode models** — sync the live Kenari catalog into OpenCode's model picker (keeps custom `route/` and `byok/` models, catalog wins on matching ids).
+- **Refresh interval** — quota refresh cadence in seconds (15–300, default 45). Usage logs, daily series and the catalog sync every 15 minutes; quota also refreshes right after session activity (2s debounce, 10s floor). Requests share a scheduler that stays under kenari's 60 req/min budget and honours `Retry-After`.
+- **OpenCode models** — sync the live kenari catalog into OpenCode's model picker (keeps custom `route/` and `byok/` models, catalog wins on matching ids).
 
 ## UI behavior
 
-- **Composer** — Usage button (opens the popover), mascot with state tooltips, weekly/monthly quota indicators (Ring or Bar, tinted by threshold), notifications bell with unread dot, and settings button. When a Kenari model is selected, a toolbar shows modalities, promo badge, and input/output pricing.
+- **Composer** — Usage button (opens the popover), mascot with state tooltips, weekly/monthly quota indicators (Ring or Bar, tinted by threshold), notifications bell with unread dot, and settings button. When a kenari model is selected, a toolbar shows modalities, promo badge, and input/output pricing.
 - **Popover** — plan and balance, range picker, requests/tokens/cache-hit/price/saved stats (price marked estimated when catalog-priced deltas are applied between syncs), weekly and monthly quota bars with pace card and weekly reset status, quota sync freshness.
 - **Right panel** — Usage tab: chart (range/metric toggles, cached freshness, prorated estimated note), stat cards, load-error row, provider usage bar, and per-model rows. Models tab: searchable catalog, table or rows view, sortable columns, provider icons and brand colors, promo badges, and click-to-switch model selection.
-- **Settings → Kenari** — grouped account/display/usage-views/sync sections with search entries.
+- **Settings → kenari** — grouped account/display/usage-views/sync sections with search entries.
 - **Notifications** — system notices for data-load or model-sync failures with history (cleared after 7 days).
+
+- **Attribution** — Quota, usage and pricing data come from the kenari API. Model names, providers and prices come from the kenari catalog. The kenari mark and Nari artwork are used with permission from the kenari team. Provider logos are trademarks of their respective owners, shown only to identify each model.
 
 ## Data
 
-- Kenari usage is the anchor; local OpenCode sessions add live token counts and catalog-priced cost estimates between the 15-minute syncs. Non-Kenari providers are excluded from Kenari totals.
+- kenari usage is the anchor; local OpenCode sessions add live token counts and catalog-priced cost estimates between the 15-minute syncs. Non-kenari providers are excluded from kenari totals.
 - Usage series, catalog, notifications and settings persist in plugin-scoped `ctx.storage`; only the API key preview leaves the server.
 - No writes to `opencode.json` or `opencode.db`: provider models are applied through OpenCode's in-memory provider transform.
 
@@ -85,7 +87,7 @@ Everything is configured in OpenCode Desktop under **Settings → Kenari**, grou
 - `index.ts` — plugin setup, RPC handlers, session event subscription (loaded by the OpenCode server with Bun)
 - `rpc.ts` — typed RPC contract (`snapshot`, `getSettings`, `saveSettings`, `refresh`, `updateModels`, `markNotificationsSeen`) and `dataChanged` event
 - `lib/` — server logic
-  - `kenari.ts` — rate-limit-aware Kenari resource fetchers + public catalog/pricing parser
+  - `kenari.ts` — rate-limit-aware kenari resource fetchers + public catalog/pricing parser
   - `poller.ts` — tiered poller (quota/balance fast, 15-min usage/log/daily/catalog, 30s local), event-driven quota and local triggers, backoff
   - `hybrid.ts` — merges Kenari usage blocks with catalog-priced local deltas
   - `payload.ts` — builds the snapshot view-model
@@ -102,7 +104,7 @@ Everything is configured in OpenCode Desktop under **Settings → Kenari**, grou
   - `init.ts` — composer slot, popovers, right panel, settings page
   - `components/` — `state.ts` (RPC client, signals, toasts, events), `format.ts`, `i18n.ts`, `components.ts`, `types.ts`, `cost.ts`, `mascot.ts`
   - `views/` — `composer.ts`, `popover.ts`, `panel.ts`, `usage.ts`, `catalog.ts`, `notifications.ts`, `settings.ts`
-  - `icons/` — Kenari mark, provider icons and mascot GIFs
+  - `icons/` — kenari mark, provider icons and mascot GIFs
 - `scripts/` — dev tooling (`backtest.ts`, `sync-icon.ts`)
 
 ## Development

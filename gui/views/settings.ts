@@ -1,6 +1,5 @@
 import ui from "@opencode/ui";
-import { readOption, SIZE, sectionTitle, TEXTSIZE } from "../components/components";
-import type { MessageKey } from "../components/i18n";
+import { KENARI_ICON_BW, readOption, SIZE, sectionTitle, TEXTSIZE } from "../components/components";
 import type { AppContext } from "../components/state";
 import type {
   CatalogView,
@@ -28,12 +27,12 @@ const PANEL_METRICS: ReadonlyArray<PanelMetric> = ["requests", "cost"];
 const PANEL_RANGES: ReadonlyArray<PanelRange> = ["today", "7d", "30d"];
 const POPOVER_RANGES: ReadonlyArray<UsageRange> = ["today", "24h", "7d", "30d"];
 const PANEL_TABS: ReadonlyArray<PanelTab> = ["usage", "models"];
-const RANGE_LABELS: Record<UsageRange, MessageKey> = {
+const RANGE_LABELS = {
   today: "range.today",
   "24h": "range.24h",
   "7d": "range.7d",
   "30d": "range.30d",
-};
+} as const;
 
 function refreshOptions(current: number): Array<number> {
   const list: Array<number> = [...REFRESH_OPTIONS];
@@ -465,79 +464,78 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
     ),
   ];
 
-  const aboutUrl = (path: string) => `https://github.com/mbahArip/opencode-kenari-usage${path}`;
-
-  const versionRow = ui.settingsRow(
-    {
-      id: "about-version",
-      title: t("settings.about.version.title"),
-      description: t("settings.about.version.desc"),
-    },
-    controlRow(
-      ui.text(t("settings.about.version.value", { version: snapshot.version ?? "—" }), {
-        size: TEXTSIZE.default,
-        color: "text-weak",
-        tabular: true,
-      }),
-    ),
-  );
-
-  const aboutLinkRow = (
-    id: string,
-    title: MessageKey,
-    desc: MessageKey,
-    label: MessageKey,
-    url: string,
-  ) =>
-    ui.settingsRow(
-      { id, title: t(title), description: t(desc) },
-      controlRow(
-        ui.button({
-          key: `ocku:settings-${id}`,
-          text: t(label),
-          icon: "arrow-up-right",
-          variant: "neutral",
-          size: "small",
-          onPress: () => {
-            app.system.OpenExternal(url);
-          },
-        }),
-      ),
-    );
-
-  const aboutRows: UiNode[] = [
-    versionRow,
-    aboutLinkRow(
-      "about-created-by",
-      "settings.about.createdBy.title",
-      "settings.about.createdBy.desc",
-      "settings.about.createdBy.button",
-      "https://github.com/mbahArip",
-    ),
-    aboutLinkRow(
-      "about-repository",
-      "settings.about.repository.title",
-      "settings.about.repository.desc",
-      "settings.about.repository.button",
-      aboutUrl(""),
-    ),
-    aboutLinkRow(
-      "about-issues",
-      "settings.about.issues.title",
-      "settings.about.issues.desc",
-      "settings.about.issues.button",
-      aboutUrl("/issues/new"),
-    ),
-    aboutLinkRow(
-      "about-license",
-      "settings.about.license.title",
-      "settings.about.license.desc",
-      "settings.about.license.button",
-      aboutUrl("/blob/main/LICENSE"),
-    ),
-  ];
+  const heroVersion = snapshot.version
+    ? t("settings.about.version.value", { version: snapshot.version })
+    : undefined;
 
   return ui.col({ gap: SIZE.xl, w: "full" }, [
+    ui.col({ gap: SIZE.xl, w: "full", pb: SIZE.default }, [
+      ui.row({ grow: 1, align: "center", justify: "between", gap: SIZE.default }, [
+        ui.col({ gap: SIZE.default }, [
+          ui.col({}, [
+            ui.row({ align: "end", gap: SIZE.default }, [
+              ui.text(t("panel.title"), {
+                size: TEXTSIZE["4xl"],
+                weight: "bold",
+                color: "text-base",
+              }),
+              ...(heroVersion
+                ? [
+                    ui.text(heroVersion, {
+                      size: TEXTSIZE.lg,
+                      weight: "medium",
+                      color: "text-weak",
+                    }),
+                  ]
+                : []),
+            ]),
+            ui.row({ align: "center" }, [
+              ui.text(t("settings.about.hero.by"), {
+                color: "text-weak",
+              }),
+              ui.button({
+                key: "ocku:settings-hero-author",
+                text: "mbahArip",
+                size: "small",
+                variant: "ghost",
+                px: SIZE.xs,
+                py: 0,
+                onPress: () => {
+                  app.system.OpenExternal(t("settings.about.hero.profileUrl"));
+                },
+              }),
+              ui.text(t("settings.about.hero.license"), {
+                color: "text-weak",
+              }),
+            ]),
+          ]),
+        ]),
+        ui.icon(KENARI_ICON_BW, { size: 48, color: "icon-weaker" }),
+      ]),
+      ui.row({ gap: SIZE.default, w: "full" }, [
+        ui.button({
+          key: "ocku:settings-hero-repository",
+          text: t("settings.about.hero.repository"),
+          icon: "github",
+          grow: 1,
+          size: "large",
+          onPress: () => {
+            app.system.OpenExternal(t("settings.about.hero.repositoryUrl"));
+          },
+        }),
+        ui.button({
+          key: "ocku:settings-hero-website",
+          text: t("settings.about.hero.website"),
+          icon: "globe",
+          grow: 1,
+          size: "large",
+          onPress: () => {
+            app.system.OpenExternal(t("settings.about.hero.websiteUrl"));
+          },
+        }),
+      ]),
+    ]),
+    ui.divider(),
     ui.col({ gap: SIZE.default, w: "full" }, [
       sectionTitle(t("settings.group.account")),
       ui.settingsList({ w: "full" }, accountRows),
@@ -555,8 +553,13 @@ export function renderSettings(view: View, app: AppContext): UiNode | null {
       ui.settingsList({ w: "full" }, syncRows),
     ]),
     ui.col({ gap: SIZE.default, w: "full" }, [
-      sectionTitle(t("settings.group.about")),
-      ui.settingsList({ w: "full" }, aboutRows),
+      sectionTitle(t("settings.group.attribution")),
+      ui.col({ gap: SIZE.default, py: SIZE.default }, [
+        ui.text(t("settings.attribution.kenari"), {
+          color: "text-weak",
+        }),
+        ui.text(t("settings.attribution.providers"), { color: "text-weak" }),
+      ]),
     ]),
   ]);
 }

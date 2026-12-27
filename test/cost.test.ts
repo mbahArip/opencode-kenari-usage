@@ -56,15 +56,15 @@ describe("cost estimation", () => {
     expect(estimateModelRp(point, noCache)).toBeCloseTo(50_000);
   });
 
-  test("Kenari catalogRp always wins", () => {
+  test("kenari catalogRp always wins", () => {
     expect(modelCostRp(point, kenariModel, catalogModel)).toBe(123_456);
   });
 
-  test("falls back to catalog estimate when Kenari has no row", () => {
+  test("falls back to catalog estimate when kenari has no row", () => {
     expect(modelCostRp(point, undefined, catalogModel)).toBeCloseTo(50_750);
   });
 
-  test("returns undefined when there is no Kenari row and no pricing", () => {
+  test("returns undefined when there is no kenari row and no pricing", () => {
     expect(modelCostRp(point, undefined, undefined)).toBeUndefined();
   });
 });

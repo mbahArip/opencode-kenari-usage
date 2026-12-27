@@ -10,6 +10,7 @@ import type {
 } from "./types";
 
 export const KENARI_ICON = "ocku:kenari";
+export const KENARI_ICON_BW = "ocku:kenari-bw";
 export const SIZE = {
   "2xs": 2,
   xs: 4,
@@ -59,7 +60,7 @@ export const QUOTA_TONE_COLOR: Record<QuotaTone, SemanticToken> = {
   danger: "status-danger",
 };
 
-/** Bundled Kenari mark from gui/icons/kenari.svg (synced by `bun run icon:sync`). */
+/** Bundled kenari mark from gui/icons/kenari.svg (synced by `bun run icon:sync`). */
 export function kenariImage(size: number): UiNode {
   return ui.image(
     { src: "icons/kenari.svg", w: size, h: size, fit: "contain", radius: 4 },
@@ -176,15 +177,16 @@ function hashOf(value: string): number {
 const PROVIDER_COLORS: Record<string, HexColor> = {
   // Official brand colors; curated for readability on dark chips (contrastTextColor
   // picks black/white text). Sources: OpenAI green #10A37F, Anthropic orange #D97757,
-  // DeepSeek #4D6BFE, Google #4285F4, Meta #0668E1, Kenari brick #B5362A (media kit),
-  // Moonshot/Kimi #FEC230, Qwen violet #615CED, Mistral #FA520F, NVIDIA #76B900,
-  // Liquid #5603AD, MiniMax #E2167E, Tencent #0052D9, Amazon #FF9900, Xiaomi #FF6900,
-  // Upstage #908AF9, xAI mid-grey #8A8A8A (brand is monochrome), Z.ai light blue #00A3FF.
+  // DeepSeek #4D6BFE, Google #4285F4, Meta #0668E1, kenari ink #1E1B1A (media kit;
+  // the mark never sits on brick/red), Moonshot/Kimi #FEC230, Qwen violet #615CED,
+  // Mistral #FA520F, NVIDIA #76B900, Liquid #5603AD, MiniMax #E2167E, Tencent #0052D9,
+  // Amazon #FF9900, Xiaomi #FF6900, Upstage #908AF9, xAI mid-grey #8A8A8A (brand is
+  // monochrome), Z.ai light blue #00A3FF.
   amazon: "#FF9900",
   anthropic: "#D97757",
   deepseek: "#4D6BFE",
   google: "#4285F4",
-  kenari: "#B5362A",
+  kenari: "#1E1B1A",
   liquid: "#5603AD",
   meta: "#0668E1",
   minimax: "#E2167E",
@@ -240,7 +242,7 @@ function rgbToHue({ r, g, b }: { r: number; g: number; b: number }): number {
   return ((r - g) / delta + 4) * 60;
 }
 
-/** Provider for an OpenCode model key, resolved through the Kenari catalog. */
+/** Provider for an OpenCode model key, resolved through the kenari catalog. */
 export function providerForModel(model: string, catalog: ReadonlyArray<CatalogModel>): string {
   const bare = model.slice(model.lastIndexOf("/") + 1);
   const entry =
@@ -267,7 +269,7 @@ const PROVIDER_ICONS: Record<string, IconName> = {
   anthropic: "ocku:provider/anthropic",
   deepseek: "ocku:provider/deepseek",
   google: "ocku:provider/google",
-  kenari: "ocku:provider/kenari",
+  kenari: "ocku:kenari-bw",
   liquid: "ocku:provider/liquid",
   meta: "ocku:provider/meta",
   minimax: "ocku:provider/minimax",

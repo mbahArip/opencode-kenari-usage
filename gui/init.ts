@@ -1,5 +1,5 @@
 import plugin from "@opencode/plugin";
-import { KENARI_ICON } from "./components/components";
+import { KENARI_ICON, KENARI_ICON_BW } from "./components/components";
 import { createState } from "./components/state";
 import { renderComposer, renderComposerToolbar } from "./views/composer";
 import { renderNotification } from "./views/notifications";
@@ -56,7 +56,7 @@ export default plugin.defineWindow((ctx) => {
     id: "ocku:settings",
     title: app.t("settings.title"),
     description: app.t("settings.description"),
-    icon: KENARI_ICON,
+    icon: KENARI_ICON_BW,
     entries: [
       { id: "api-key", title: app.t("settings.apiKey.title") },
       { id: "api-key-dashboard", title: app.t("settings.apiKey.linkTitle") },
@@ -72,11 +72,6 @@ export default plugin.defineWindow((ctx) => {
       { id: "default-panel-tab", title: app.t("settings.defaultPanelTab.title") },
       { id: "refresh", title: app.t("settings.refresh.title") },
       { id: "models", title: app.t("settings.sync.title") },
-      { id: "about-version", title: app.t("settings.about.version.title") },
-      { id: "about-created-by", title: app.t("settings.about.createdBy.title") },
-      { id: "about-repository", title: app.t("settings.about.repository.title") },
-      { id: "about-issues", title: app.t("settings.about.issues.title") },
-      { id: "about-license", title: app.t("settings.about.license.title") },
     ],
     render: (view) => view.Memo("settings", app.settingsVersion(), () => renderSettings(view, app)),
   });

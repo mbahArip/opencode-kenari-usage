@@ -1,4 +1,4 @@
-// Fetches the Kenari favicon into the GUI plugin's icons folder.
+// Fetches the kenari favicon into the GUI plugin's icons folder.
 // Run manually with `bun run icon:sync`; hooks/CI also run it on push and pull.
 //
 // The site favicon is pixel art made of 66 <rect> elements, but OpenCode's
@@ -32,11 +32,11 @@ function numText(value: number): string {
 
 const response = await fetch(SOURCE);
 if (!response.ok) {
-  throw new Error(`Failed to fetch Kenari favicon: ${response.status} ${response.statusText}`);
+  throw new Error(`Failed to fetch kenari favicon: ${response.status} ${response.statusText}`);
 }
 const raw = (await response.text()).trim();
 if (!raw.startsWith("<svg")) {
-  throw new Error(`Kenari favicon response is not an SVG document: ${SOURCE}`);
+  throw new Error(`kenari favicon response is not an SVG document: ${SOURCE}`);
 }
 
 const rootAttrs = /<svg\b([^>]*)>/.exec(raw)?.[1] ?? "";
@@ -52,15 +52,15 @@ const shapes: RectShape[] = rects.map((attrs) => {
   const w = Number(readAttr(attrs, "width") ?? "0");
   const h = Number(readAttr(attrs, "height") ?? "0");
   if (!fill || !/^#[0-9a-fA-F]{3,8}$/.test(fill)) {
-    throw new Error(`Unexpected Kenari favicon rect fill: ${fill ?? "(missing)"}`);
+    throw new Error(`Unexpected kenari favicon rect fill: ${fill ?? "(missing)"}`);
   }
   if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) {
-    throw new Error(`Unexpected Kenari favicon rect geometry in: <rect ${attrs}/>`);
+    throw new Error(`Unexpected kenari favicon rect geometry in: <rect ${attrs}/>`);
   }
   return { fill, x, y, width: w, height: h };
 });
 if (shapes.length === 0) {
-  throw new Error(`Kenari favicon has no <rect> shapes to normalize: ${SOURCE}`);
+  throw new Error(`kenari favicon has no <rect> shapes to normalize: ${SOURCE}`);
 }
 
 const byFill = new Map<string, RectShape[]>();
@@ -78,15 +78,15 @@ const paths = [...byFill].map(([fill, list]) => {
     )
     .join("");
   if (d.length > MAX_PATH_BYTES) {
-    throw new Error(`Normalized Kenari icon path exceeds ${MAX_PATH_BYTES} bytes`);
+    throw new Error(`Normalized kenari icon path exceeds ${MAX_PATH_BYTES} bytes`);
   }
   return `<path fill="${fill}" d="${d}"/>`;
 });
 if (paths.length > MAX_SHAPES) {
-  throw new Error(`Normalized Kenari icon has ${paths.length} shapes, limit is ${MAX_SHAPES}`);
+  throw new Error(`Normalized kenari icon has ${paths.length} shapes, limit is ${MAX_SHAPES}`);
 }
 if (shapes.length * 5 > MAX_PATH_COMMANDS) {
-  throw new Error(`Normalized Kenari icon exceeds ${MAX_PATH_COMMANDS} path commands`);
+  throw new Error(`Normalized kenari icon exceeds ${MAX_PATH_COMMANDS} path commands`);
 }
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${width}" height="${height}" shape-rendering="crispEdges">${paths.join("")}</svg>`;
@@ -94,7 +94,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width=
 const target = Bun.file(TARGET);
 const current = (await target.exists()) ? (await target.text()).trim() : "";
 if (current === svg) {
-  console.log(`Kenari icon is up to date: ${relative(process.cwd(), TARGET)}`);
+  console.log(`kenari icon is up to date: ${relative(process.cwd(), TARGET)}`);
 } else {
   await mkdir(dirname(TARGET), { recursive: true });
   await Bun.write(TARGET, `${svg}\n`);

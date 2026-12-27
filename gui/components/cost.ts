@@ -2,7 +2,7 @@ import type { CatalogModel, ModelPoint, UsageModel } from "./types";
 
 const PER_MILLION = 1_000_000;
 
-/** Estimate a local model's Rupiah value from Kenari catalog pricing. */
+/** Estimate a local model's Rupiah value from kenari catalog pricing. */
 export function estimateModelRp(
   point: Pick<ModelPoint, "input" | "output" | "cache">,
   catalogModel: CatalogModel | undefined,
@@ -17,8 +17,8 @@ export function estimateModelRp(
 }
 
 /**
- * Cost for a local model row in Rupiah: Kenari's `catalogRp` always wins,
- * then a Kenari catalog-pricing estimate; `undefined` means use the local USD cost.
+ * Cost for a local model row in Rupiah: kenari's `catalogRp` always wins,
+ * then a kenari catalog-pricing estimate; `undefined` means use the local USD cost.
  */
 export function modelCostRp(
   entry: ModelPoint,

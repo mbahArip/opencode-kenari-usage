@@ -54,7 +54,7 @@ export function buildProvider(catalog: CatalogData, apiKey: string): BuiltProvid
   const base = Provider.Info.empty(providerID);
   const info: Provider.Info = {
     ...base,
-    name: "Kenari",
+    name: "kenari",
     activation: "enabled",
     package: "@opencode/ai/providers/openai-compatible",
     settings: {
