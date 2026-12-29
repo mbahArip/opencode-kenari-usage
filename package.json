@@ -1,6 +1,6 @@
 {
   "name": "oc-kenari-usage",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "kenari quota, usage and model catalog plugin for OpenCode.",
   "type": "module",
   "license": "MIT",
@@ -30,7 +30,8 @@
     "rpc.ts",
     "gui",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "exports": {
     ".": "./index.ts",
