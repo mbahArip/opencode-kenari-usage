@@ -348,7 +348,18 @@ export function renderComposerToolbar(_view: View, app: AppContext) {
   const promo = promoText(app, currentModel);
 
   return ui.row({}, [
-    ui.row({ align: "center", justify: "end", gap: SIZE.default, grow: 1 }, [
+    ui.row({ align: "center", justify: "between", gap: SIZE.default, grow: 1 }, [
+      ui.row(
+        {
+          px: SIZE.sm,
+          py: SIZE.xs,
+          radius: SIZE.default,
+          gap: SIZE.xs,
+          fill: "surface-1",
+          shadow: "raised",
+        },
+        inputModalities,
+      ),
       ui.row(
         {
           align: "center",
@@ -438,17 +449,6 @@ export function renderComposerToolbar(_view: View, app: AppContext) {
             ],
           ),
         ],
-      ),
-      ui.row(
-        {
-          px: SIZE.sm,
-          py: SIZE.xs,
-          radius: SIZE.default,
-          gap: SIZE.xs,
-          fill: "surface-1",
-          shadow: "raised",
-        },
-        inputModalities,
       ),
     ]),
   ]);
