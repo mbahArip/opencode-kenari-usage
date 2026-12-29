@@ -19,7 +19,15 @@ import type {
 
 export type { CatalogView, MascotState, PanelMetric, PanelRange, PanelTab } from "./types";
 
-export type CatalogColumn = "rank" | "model" | "input" | "output" | "cache" | "context" | "promo";
+export type CatalogColumn =
+  | "rank"
+  | "model"
+  | "input"
+  | "output"
+  | "cacheRead"
+  | "cacheWrite"
+  | "context"
+  | "promo";
 export type CatalogSortDir = "asc" | "desc";
 export interface CatalogSort {
   readonly column: CatalogColumn;

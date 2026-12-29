@@ -20,7 +20,8 @@ const SORT_COLUMNS: ReadonlyArray<CatalogColumn> = [
   "model",
   "input",
   "output",
-  "cache",
+  "cacheRead",
+  "cacheWrite",
   "context",
   "promo",
 ];
@@ -31,7 +32,8 @@ const SORT_KEYS: Record<CatalogColumn, MessageKey> = {
   model: "catalog.col.model",
   input: "catalog.col.input",
   output: "catalog.col.output",
-  cache: "catalog.col.cache",
+  cacheRead: "catalog.col.cacheRead",
+  cacheWrite: "catalog.col.cacheWrite",
   context: "catalog.col.context",
   promo: "catalog.col.promo",
 };
@@ -46,8 +48,10 @@ function sortValue(model: CatalogModel, column: CatalogColumn): string | number 
       return model.pricing.inputPerM;
     case "output":
       return model.pricing.outputPerM;
-    case "cache":
+    case "cacheRead":
       return model.pricing.cacheReadPerM ?? 0;
+    case "cacheWrite":
+      return model.pricing.cacheWritePerM ?? 0;
     case "context":
       return model.contextLength ?? 0;
     case "promo":
@@ -184,21 +188,31 @@ function modelListRow(app: AppContext, model: CatalogModel, isModelSelected: boo
             ...priceRichItems(app, model.pricing.inputPerM, model.originalPricing?.inputPerM),
             ` ${app.t("catalog.priceIn")} · `,
             ...priceRichItems(app, model.pricing.outputPerM, model.originalPricing?.outputPerM),
-            ` ${app.t("catalog.priceOut")} · ${formatContext(model.contextLength)} ${app.t("catalog.priceCtx")} · ${app.t("catalog.priceCache")} `,
-            ...priceRichItems(
-              app,
-              model.pricing.cacheReadPerM,
-              model.originalPricing?.cacheReadPerM,
-            ),
-            "/",
-            ...priceRichItems(
-              app,
-              model.pricing.cacheWritePerM,
-              model.originalPricing?.cacheWritePerM,
-            ),
+            ` ${app.t("catalog.priceOut")} · ${formatContext(model.contextLength)} ${app.t("catalog.priceCtx")}`,
           ],
           { size: TEXTSIZE.default, color: "text-weaker", truncate: true },
         ),
+        ...(model.pricing.cacheReadPerM === undefined && model.pricing.cacheWritePerM === undefined
+          ? []
+          : [
+              ui.rich(
+                [
+                  `${app.t("toolbar.cacheRead")} `,
+                  ...priceRichItems(
+                    app,
+                    model.pricing.cacheReadPerM,
+                    model.originalPricing?.cacheReadPerM,
+                  ),
+                  ` · ${app.t("toolbar.cacheWrite")} `,
+                  ...priceRichItems(
+                    app,
+                    model.pricing.cacheWritePerM,
+                    model.originalPricing?.cacheWritePerM,
+                  ),
+                ],
+                { size: TEXTSIZE.default, color: "text-weaker", truncate: true },
+              ),
+            ]),
       ]),
     ],
   );
@@ -448,7 +462,8 @@ export function renderCatalog(view: View, app: AppContext): UiNode {
       provider: model.provider,
       input: app.money(model.pricing.inputPerM),
       output: app.money(model.pricing.outputPerM),
-      cache: `${cacheRead === undefined ? "—" : app.money(cacheRead)} / ${cacheWrite === undefined ? "—" : app.money(cacheWrite)}`,
+      cacheRead: cacheRead === undefined ? "—" : app.money(cacheRead),
+      cacheWrite: cacheWrite === undefined ? "—" : app.money(cacheWrite),
       context: formatContext(model.contextLength),
       promo: promo.label,
     };
@@ -498,10 +513,19 @@ export function renderCatalog(view: View, app: AppContext): UiNode {
       sortable: true,
     },
     {
-      key: "cache",
-      title: t(SORT_KEYS.cache),
-      width: 160,
-      minW: 128,
+      key: "cacheRead",
+      title: t(SORT_KEYS.cacheRead),
+      width: 128,
+      minW: 96,
+      align: "end",
+      mono: true,
+      sortable: true,
+    },
+    {
+      key: "cacheWrite",
+      title: t(SORT_KEYS.cacheWrite),
+      width: 128,
+      minW: 96,
       align: "end",
       mono: true,
       sortable: true,
