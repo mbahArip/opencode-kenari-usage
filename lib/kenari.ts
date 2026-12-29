@@ -431,7 +431,13 @@ function readDiscount(row: unknown, pricingRow: unknown, current: CatalogPricing
   const original = tierOriginal ?? promoOriginal;
   let discountPct: number | undefined;
   if (promo !== null && typeof promo === "object") {
-    const percent = firstNumber(promo, ["percent", "pct", "discount_pct", "discount_percent"]);
+    const percent = firstNumber(promo, [
+      "percent",
+      "percent_off",
+      "pct",
+      "discount_pct",
+      "discount_percent",
+    ]);
     const factor = firstNumber(promo, ["factor", "rate"]);
     discountPct = readPercent(percent) ?? readPercent(factor);
   }

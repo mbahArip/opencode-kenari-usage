@@ -154,6 +154,93 @@ describe("parseCatalog", () => {
     expect(catalog.models[0]?.included).toBe(true);
   });
 
+  test("keeps discounted pricing alongside the promo original price", () => {
+    const catalog = parseCatalog(
+      {
+        data: [
+          {
+            id: "deepseek-v4-1-flash-1214",
+            name: "DeepSeek V4.1 Flash 1214",
+            owned_by: "deepseek",
+            endpoints: ["chat"],
+            pricing: { input: 1_625_000_000, output: 3_000_000_000, free: false },
+          },
+        ],
+      },
+      {
+        usd_idr_rate: 18_000,
+        items: [
+          {
+            model: "deepseek-v4-1-flash-1214",
+            display_name: "DeepSeek V4.1 Flash 1214",
+            provider: "deepseek",
+            free: false,
+            subscriber_only: false,
+            price_in_micro_idr_per_1m: 1_625_000_000,
+            price_out_micro_idr_per_1m: 3_000_000_000,
+            price_cached_micro_idr_per_1m: 47_500_000,
+            price_cache_write_micro_idr_per_1m: null,
+            price_tiers: [],
+            pricing_lines: [
+              {
+                billable: "input",
+                micro_idr: 1_625_000_000,
+                original_micro_idr: 3_250_000_000,
+              },
+              {
+                billable: "output",
+                micro_idr: 3_000_000_000,
+                original_micro_idr: 6_000_000_000,
+              },
+            ],
+            promo: {
+              percent_off: 50,
+              original: {
+                price_in_micro_idr_per_1m: 3_250_000_000,
+                price_out_micro_idr_per_1m: 6_000_000_000,
+                price_cached_micro_idr_per_1m: 95_000_000,
+                price_cache_write_micro_idr_per_1m: null,
+              },
+            },
+            promo_teaser: null,
+          },
+        ],
+      },
+    );
+    const model = catalog.models[0];
+    expect(model?.pricing).toEqual({
+      inputPerM: 1_625,
+      outputPerM: 3_000,
+      cacheReadPerM: 47.5,
+    });
+    expect(model?.originalPricing).toEqual({
+      inputPerM: 3_250,
+      outputPerM: 6_000,
+      cacheReadPerM: 95,
+    });
+    expect(model?.discountPct).toBe(50);
+    expect(model?.promoTeaser).toBe("-50%");
+  });
+
+  test("reads percent_off when the promo has no original prices", () => {
+    const catalog = parseCatalog(
+      { data: [{ id: "m5", name: "M5", owned_by: "acme", endpoints: ["chat"] }] },
+      {
+        items: [
+          {
+            model: "m5",
+            price_in_micro_idr_per_1m: 1_000_000_000,
+            price_out_micro_idr_per_1m: 2_000_000_000,
+            price_tiers: [],
+            promo: { percent_off: 30 },
+          },
+        ],
+      },
+    );
+    expect(catalog.models[0]?.discountPct).toBe(30);
+    expect(catalog.models[0]?.originalPricing).toBeUndefined();
+  });
+
   test("missing pricing falls back to model pricing and zero rate", () => {
     const catalog = parseCatalog(
       {

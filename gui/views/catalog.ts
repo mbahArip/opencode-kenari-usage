@@ -1,6 +1,7 @@
 import ui from "@opencode/ui";
 import {
   loadingState,
+  priceRichItems,
   promoText,
   providerIcon,
   readOption,
@@ -174,12 +175,13 @@ function modelListRow(app: AppContext, model: CatalogModel, isModelSelected: boo
           }),
           ...badges,
         ]),
-        ui.text(
-          app.t("catalog.pricingLine", {
-            input: app.money(model.pricing.inputPerM),
-            output: app.money(model.pricing.outputPerM),
-            context: formatContext(model.contextLength),
-          }),
+        ui.rich(
+          [
+            ...priceRichItems(app, model.pricing.inputPerM, model.originalPricing?.inputPerM),
+            ` ${app.t("catalog.priceIn")} · `,
+            ...priceRichItems(app, model.pricing.outputPerM, model.originalPricing?.outputPerM),
+            ` ${app.t("catalog.priceOut")} · ${formatContext(model.contextLength)} ${app.t("catalog.priceCtx")}`,
+          ],
           { size: TEXTSIZE.default, color: "text-weaker", truncate: true },
         ),
       ]),

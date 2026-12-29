@@ -20,6 +20,7 @@ const MODEL = {
   reasoningOptions: ["low", "medium"],
   toolCall: true,
   pricing: { inputPerM: 25_000, outputPerM: 125_000, cacheReadPerM: 10_000 },
+  originalPricing: { inputPerM: 31_250, outputPerM: 156_250, cacheReadPerM: 12_500 },
   contextLength: 1_000_000,
   discountPct: 20,
   promoTeaser: "20% off this week",
@@ -60,6 +61,8 @@ describe("parseCatalogCache", () => {
       provider: "anthropic",
       reasoningOptions: ["low", "medium"],
       pricing: { inputPerM: 25_000, outputPerM: 125_000, cacheReadPerM: 10_000 },
+      originalPricing: { inputPerM: 31_250, outputPerM: 156_250, cacheReadPerM: 12_500 },
+      discountPct: 20,
     });
     expect(cache?.data.usdIdrRate).toBe(18_000);
     expect(cache?.data.freeTier).toEqual({ rpm: 5, daily: 50 });

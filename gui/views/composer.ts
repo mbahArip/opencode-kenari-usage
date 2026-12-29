@@ -1,6 +1,7 @@
 import ui from "@opencode/ui";
 import {
   KENARI_ICON_BW,
+  priceRichItems,
   promoText,
   QUOTA_TONE_COLOR,
   quotaFillFraction,
@@ -390,13 +391,12 @@ export function renderComposerToolbar(_view: View, app: AppContext) {
                 textAlign: "end",
                 weight: "medium",
               }),
-              ui.text(
-                currentModel.discountPct
-                  ? app.money(
-                      currentModel.pricing.inputPerM -
-                        (currentModel.discountPct / 100) * currentModel.pricing.inputPerM,
-                    )
-                  : app.money(currentModel.pricing.inputPerM),
+              ui.rich(
+                priceRichItems(
+                  app,
+                  currentModel.pricing.inputPerM,
+                  currentModel.originalPricing?.inputPerM,
+                ),
                 {
                   color: "text-weak",
                   size: TEXTSIZE.sm,
@@ -422,13 +422,12 @@ export function renderComposerToolbar(_view: View, app: AppContext) {
                 textAlign: "end",
                 weight: "medium",
               }),
-              ui.text(
-                currentModel.discountPct
-                  ? app.money(
-                      currentModel.pricing.outputPerM -
-                        (currentModel.discountPct / 100) * currentModel.pricing.outputPerM,
-                    )
-                  : app.money(currentModel.pricing.outputPerM),
+              ui.rich(
+                priceRichItems(
+                  app,
+                  currentModel.pricing.outputPerM,
+                  currentModel.originalPricing?.outputPerM,
+                ),
                 {
                   color: "text-weak",
                   size: TEXTSIZE.sm,

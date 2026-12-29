@@ -303,3 +303,19 @@ export function promoText(
   }
   return { label: "-", onSale: false };
 }
+
+/** Rich price: struck-through regular price followed by the charged price when discounted. */
+export function priceRichItems(
+  app: AppContext,
+  currentPerM: number,
+  originalPerM: number | undefined,
+): UiRichItem[] {
+  if (originalPerM !== undefined && originalPerM > currentPerM) {
+    return [
+      { text: app.money(originalPerM), color: "text-weaker", strike: true },
+      " ",
+      { text: app.money(currentPerM), color: "text-weak" },
+    ];
+  }
+  return [{ text: app.money(currentPerM), color: "text-weak" }];
+}
