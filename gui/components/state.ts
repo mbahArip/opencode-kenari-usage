@@ -19,7 +19,7 @@ import type {
 
 export type { CatalogView, MascotState, PanelMetric, PanelRange, PanelTab } from "./types";
 
-export type CatalogColumn = "rank" | "model" | "input" | "output" | "context" | "promo";
+export type CatalogColumn = "rank" | "model" | "input" | "output" | "cache" | "context" | "promo";
 export type CatalogSortDir = "asc" | "desc";
 export interface CatalogSort {
   readonly column: CatalogColumn;
@@ -196,6 +196,7 @@ export function createState(ctx: WindowContext): AppState {
   const Layout = ctx.GetService("Layout");
   const I18n = ctx.GetService("I18n");
   const Sessions = ctx.GetService("Sessions");
+  const Models = ctx.GetService("Models");
   const apiKeyEditor = ctx.CreateEditor("");
   const searchEditor = ctx.CreateEditor("");
 
@@ -285,6 +286,23 @@ export function createState(ctx: WindowContext): AppState {
     return `${version()}.${clockSignal.Version()}`;
   }
 
+  function syncModelBadges(payload: SnapshotPayload): void {
+    const badges: ModelBadge[] = payload.catalog.flatMap((model) =>
+      model.discountPct === undefined
+        ? []
+        : [
+            {
+              providerId: "kenari",
+              modelId: model.id,
+              label: translate(payload.settings.language, "catalog.onDiscount", {
+                pct: model.discountPct,
+              }),
+            },
+          ],
+    );
+    Models.SetBadges(badges);
+  }
+
   async function refreshSnapshot(): Promise<void> {
     if (disposed) return;
     if (refreshing) {
@@ -298,6 +316,7 @@ export function createState(ctx: WindowContext): AppState {
       const payload = res.ok ? readSnapshotPayload(res.json) : undefined;
       if (payload !== undefined) {
         snapshot = payload;
+        syncModelBadges(payload);
         loadError = undefined;
         if (!defaultsApplied) {
           defaultsApplied = true;
@@ -433,6 +452,7 @@ export function createState(ctx: WindowContext): AppState {
 
   ctx.Disposing.Connect(() => {
     disposed = true;
+    Models.SetBadges([]);
     task.cancel(ticker);
   });
 

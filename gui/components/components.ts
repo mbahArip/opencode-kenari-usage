@@ -307,9 +307,12 @@ export function promoText(
 /** Rich price: struck-through regular price followed by the charged price when discounted. */
 export function priceRichItems(
   app: AppContext,
-  currentPerM: number,
+  currentPerM: number | undefined,
   originalPerM: number | undefined,
 ): UiRichItem[] {
+  if (currentPerM === undefined) {
+    return [{ text: "—", color: "text-weaker" }];
+  }
   if (originalPerM !== undefined && originalPerM > currentPerM) {
     return [
       { text: app.money(originalPerM), color: "text-weaker", strike: true },
@@ -318,4 +321,31 @@ export function priceRichItems(
     ];
   }
   return [{ text: app.money(currentPerM), color: "text-weak" }];
+}
+
+/** Cache read/write prices shown in the composer price tooltip. */
+export function cachePriceContent(app: AppContext, model: CatalogModel): UiNode {
+  return ui.col(
+    { gap: SIZE.xs },
+    [
+      {
+        label: app.t("toolbar.cacheRead"),
+        current: model.pricing.cacheReadPerM,
+        original: model.originalPricing?.cacheReadPerM,
+      },
+      {
+        label: app.t("toolbar.cacheWrite"),
+        current: model.pricing.cacheWritePerM,
+        original: model.originalPricing?.cacheWritePerM,
+      },
+    ].map((row) =>
+      ui.row({ align: "center", justify: "between", gap: SIZE.lg }, [
+        ui.text(row.label, { size: TEXTSIZE.sm, color: "text-weak" }),
+        ui.rich(priceRichItems(app, row.current, row.original), {
+          size: TEXTSIZE.sm,
+          tabular: true,
+        }),
+      ]),
+    ),
+  );
 }

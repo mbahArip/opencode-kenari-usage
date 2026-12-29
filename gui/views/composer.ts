@@ -1,5 +1,6 @@
 import ui from "@opencode/ui";
 import {
+  cachePriceContent,
   KENARI_ICON_BW,
   priceRichItems,
   promoText,
@@ -305,42 +306,42 @@ export function renderComposerToolbar(_view: View, app: AppContext) {
     ui.tooltip({ side: "top" }, [
       ui.icon("outline-text", {
         color: currentModel.inputModalities.includes("text") ? "text-base" : "text-weaker",
-        size: TEXTSIZE.sm,
+        size: TEXTSIZE.lg,
       }),
       ui.text(app.t("toolbar.modality.text")),
     ]),
     ui.tooltip({ side: "top" }, [
       ui.icon("outline-photo", {
         color: currentModel.inputModalities.includes("image") ? "text-base" : "text-weaker",
-        size: TEXTSIZE.sm,
+        size: TEXTSIZE.lg,
       }),
       ui.text(app.t("toolbar.modality.image")),
     ]),
     ui.tooltip({ side: "top" }, [
       ui.icon("file-document", {
         color: currentModel.inputModalities.includes("pdf") ? "text-base" : "text-weaker",
-        size: TEXTSIZE.sm,
+        size: TEXTSIZE.lg,
       }),
       ui.text(app.t("toolbar.modality.pdf")),
     ]),
     ui.tooltip({ side: "top" }, [
       ui.icon("file-document", {
         color: currentModel.inputModalities.includes("file") ? "text-base" : "text-weaker",
-        size: TEXTSIZE.sm,
+        size: TEXTSIZE.lg,
       }),
       ui.text(app.t("toolbar.modality.file")),
     ]),
     ui.tooltip({ side: "top" }, [
       ui.icon("outline-wave-audio", {
         color: currentModel.inputModalities.includes("audio") ? "text-base" : "text-weaker",
-        size: TEXTSIZE.sm,
+        size: TEXTSIZE.lg,
       }),
       ui.text(app.t("toolbar.modality.audio")),
     ]),
     ui.tooltip({ side: "top" }, [
       ui.icon("outline-video", {
         color: currentModel.inputModalities.includes("video") ? "text-base" : "text-weaker",
-        size: TEXTSIZE.sm,
+        size: TEXTSIZE.lg,
       }),
       ui.text(app.t("toolbar.modality.video")),
     ]),
@@ -386,68 +387,74 @@ export function renderComposerToolbar(_view: View, app: AppContext) {
                 ),
               ]
             : []),
-          ui.row(
-            {
-              px: SIZE.sm,
-              py: SIZE.xs,
-              radius: SIZE.default,
-              gap: SIZE.default,
-              fill: "surface-1",
-              shadow: "raised",
-            },
-            [
-              ui.text(app.t("toolbar.input"), {
-                color: "text-weak",
-                size: TEXTSIZE.sm,
-                textAlign: "end",
-                weight: "medium",
-              }),
-              ui.rich(
-                priceRichItems(
-                  app,
-                  currentModel.pricing.inputPerM,
-                  currentModel.originalPricing?.inputPerM,
-                ),
-                {
+          ui.tooltip({ side: "top" }, [
+            ui.row(
+              {
+                px: SIZE.sm,
+                py: SIZE.xs,
+                radius: SIZE.default,
+                gap: SIZE.default,
+                fill: "surface-1",
+                shadow: "raised",
+              },
+              [
+                ui.text(app.t("toolbar.input"), {
                   color: "text-weak",
                   size: TEXTSIZE.sm,
                   textAlign: "end",
-                  tabular: true,
-                },
-              ),
-            ],
-          ),
-          ui.row(
-            {
-              px: SIZE.sm,
-              py: SIZE.xs,
-              radius: SIZE.default,
-              gap: SIZE.default,
-              fill: "surface-1",
-              shadow: "raised",
-            },
-            [
-              ui.text(app.t("toolbar.output"), {
-                color: "text-weak",
-                size: TEXTSIZE.sm,
-                textAlign: "end",
-                weight: "medium",
-              }),
-              ui.rich(
-                priceRichItems(
-                  app,
-                  currentModel.pricing.outputPerM,
-                  currentModel.originalPricing?.outputPerM,
+                  weight: "medium",
+                }),
+                ui.rich(
+                  priceRichItems(
+                    app,
+                    currentModel.pricing.inputPerM,
+                    currentModel.originalPricing?.inputPerM,
+                  ),
+                  {
+                    color: "text-weak",
+                    size: TEXTSIZE.sm,
+                    textAlign: "end",
+                    tabular: true,
+                  },
                 ),
-                {
+              ],
+            ),
+            cachePriceContent(app, currentModel),
+          ]),
+          ui.tooltip({ side: "top" }, [
+            ui.row(
+              {
+                px: SIZE.sm,
+                py: SIZE.xs,
+                radius: SIZE.default,
+                gap: SIZE.default,
+                fill: "surface-1",
+                shadow: "raised",
+              },
+              [
+                ui.text(app.t("toolbar.output"), {
                   color: "text-weak",
                   size: TEXTSIZE.sm,
                   textAlign: "end",
-                  tabular: true,
-                },
-              ),
-            ],
-          ),
+                  weight: "medium",
+                }),
+                ui.rich(
+                  priceRichItems(
+                    app,
+                    currentModel.pricing.outputPerM,
+                    currentModel.originalPricing?.outputPerM,
+                  ),
+                  {
+                    color: "text-weak",
+                    size: TEXTSIZE.sm,
+                    textAlign: "end",
+                    tabular: true,
+                  },
+                ),
+              ],
+            ),
+            cachePriceContent(app, currentModel),
+          ]),
         ],
       ),
     ]),
